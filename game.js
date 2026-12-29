@@ -94,7 +94,7 @@
     document.getElementById("overlay-eyebrow").textContent = won ? "EXPEDITION COMPLETE" : "FIELD STUDY ENDED";
     document.getElementById("overlay-title").innerHTML = won ? "Time<br><em>well spent.</em>" : "The earth<br><em>keeps time.</em>";
     document.getElementById("overlay-copy").innerHTML = `${won ? "You mastered the springs." : "The springs claimed this round."}<br>Score: <b>${formatScore(score)}</b>${newBest ? " · NEW BEST!" : ""}`;
-    startButton.innerHTML = 'RUN IT BACK <span aria-hidden="true">↗</span>';
+    startButton.innerHTML = 'PLAY AGAIN <span aria-hidden="true">↗</span>';
     overlay.classList.remove("hidden");
   }
 
@@ -596,10 +596,10 @@
   startButton.addEventListener("click", () => {
     if (state === "paused") togglePause();
     else {
-      document.getElementById("overlay-eyebrow").textContent = "A TIMING ARCADE";
+      document.getElementById("overlay-eyebrow").textContent = "YELLOWSTONE · GEOTHERMAL FIELD";
       document.getElementById("overlay-title").innerHTML = "Geyser<br><em>Chronograph</em>";
-      document.getElementById("overlay-copy").innerHTML = "Read the earth. Ride the rhythm.<br>Collect chrono sparks and survive the springs.";
-      startButton.innerHTML = 'BEGIN EXPEDITION <span aria-hidden="true">↗</span>';
+      document.getElementById("overlay-copy").textContent = "Dodge eruptions. Collect chrono sparks. Survive the minute.";
+      startButton.innerHTML = 'PLAY <span aria-hidden="true">↗</span>';
       startGame();
     }
   });
