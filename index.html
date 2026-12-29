@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="style.css">
   </head>
   <body>
-    <main class="game-shell">
+    <main class="game-shell" data-level="1">
       <header class="topbar">
         <a class="brand" href="#" aria-label="Geyser Chronograph home">
           <span class="brand-mark" aria-hidden="true">✦</span>
@@ -51,6 +51,10 @@
               <span><span class="instruction-keys"><kbd>SHIFT</kbd></span><small>DASH</small></span>
               <span><span class="instruction-keys"><kbd>E</kbd><kbd>1–4</kbd></span><small>OPERATE</small></span>
             </div>
+            <div class="level-selector" data-level-selector role="group" aria-label="Select level">
+              <button type="button" data-level-select="1" aria-pressed="true">01 · QUIET BASIN</button>
+              <button type="button" data-level-select="2" aria-pressed="false">02 · SPLIT RELAY</button>
+            </div>
             <button id="start-button" class="start-button" type="button">BEGIN LEVEL 01 <span aria-hidden="true">↗</span></button>
             <div class="best-score">BEST RUN <b id="best-score">0000</b></div>
           </div>
@@ -67,7 +71,7 @@
 
       <aside class="level-guide" data-level-guide data-complete="false" aria-live="polite" aria-atomic="true">
         <div class="level-guide-heading">
-          <span>LEVEL 01 · FIELD GUIDE</span>
+          <span data-guide-title>LEVEL 01 · FIELD GUIDE</span>
           <strong data-guide-step>STEP 1 OF 8</strong>
         </div>
         <p data-guide-message>Move to vent 01 with the arrow keys or A/D. This basin is calm; take your time.</p>
@@ -112,6 +116,13 @@
             <div class="master-beat-pips" aria-label="Four beat staggered relay">
               <span data-beat-pip="0">01</span><span data-beat-pip="1">02</span><span data-beat-pip="2">03</span><span data-beat-pip="3">04</span>
             </div>
+            <div class="dual-sync-controls" data-dual-sync-controls hidden>
+              <span data-dual-sync-label>SYNC THE CURRENT PAIR</span>
+              <div>
+                <button type="button" data-dual-sync="west">WEST · 01</button>
+                <button type="button" data-dual-sync="east">EAST · 03</button>
+              </div>
+            </div>
             <div class="relay-alignment"><span>UNIT ALIGNMENT</span><strong data-relay-check>WAITING · 0/4</strong></div>
             <div class="master-timing-track" role="img" aria-label="Beat phase track. The highlighted beginning is the 220 millisecond synchronization window.">
               <span class="master-sync-window"></span><span class="master-timing-marker" data-master-marker></span>
@@ -122,9 +133,9 @@
           <button class="master-relay-toggle" type="button" data-relay-toggle>START RELAY</button>
         </div>
         <div class="unit-grid">
-          <article class="unit-card" data-unit-panel="0">
+          <article class="unit-card" data-unit-panel="0" data-lane="west">
             <div class="unit-card-head">
-              <div class="unit-name"><span class="unit-number">01</span><div><h3>VENT ONE</h3><span data-unit-status>STOPPED</span><span class="relay-state" data-relay-status>STANDBY</span></div></div>
+              <div class="unit-name"><span class="unit-number">01</span><div><h3>VENT ONE</h3><span class="unit-lane-label">WEST LANE</span><span data-unit-status>STOPPED</span><span class="relay-state" data-relay-status>STANDBY</span></div></div>
               <div class="lap-dial" data-lap-dial aria-hidden="true"><span class="dial-hand split-hand"></span><span class="dial-hand live-hand"></span><span class="dial-pin"></span></div>
             </div>
             <div class="unit-readouts">
@@ -138,9 +149,9 @@
               <button type="button" data-unit-action="sync" aria-label="Synchronize vent one to master beat" disabled>SYNC</button>
             </div>
           </article>
-          <article class="unit-card" data-unit-panel="1">
+          <article class="unit-card" data-unit-panel="1" data-lane="west">
             <div class="unit-card-head">
-              <div class="unit-name"><span class="unit-number">02</span><div><h3>VENT TWO</h3><span data-unit-status>STOPPED</span><span class="relay-state" data-relay-status>STANDBY</span></div></div>
+              <div class="unit-name"><span class="unit-number">02</span><div><h3>VENT TWO</h3><span class="unit-lane-label">WEST LANE</span><span data-unit-status>STOPPED</span><span class="relay-state" data-relay-status>STANDBY</span></div></div>
               <div class="lap-dial" data-lap-dial aria-hidden="true"><span class="dial-hand split-hand"></span><span class="dial-hand live-hand"></span><span class="dial-pin"></span></div>
             </div>
             <div class="unit-readouts">
@@ -154,9 +165,9 @@
               <button type="button" data-unit-action="sync" aria-label="Synchronize vent two to master beat" disabled>SYNC</button>
             </div>
           </article>
-          <article class="unit-card" data-unit-panel="2">
+          <article class="unit-card" data-unit-panel="2" data-lane="east">
             <div class="unit-card-head">
-              <div class="unit-name"><span class="unit-number">03</span><div><h3>VENT THREE</h3><span data-unit-status>STOPPED</span><span class="relay-state" data-relay-status>STANDBY</span></div></div>
+              <div class="unit-name"><span class="unit-number">03</span><div><h3>VENT THREE</h3><span class="unit-lane-label">EAST LANE</span><span data-unit-status>STOPPED</span><span class="relay-state" data-relay-status>STANDBY</span></div></div>
               <div class="lap-dial" data-lap-dial aria-hidden="true"><span class="dial-hand split-hand"></span><span class="dial-hand live-hand"></span><span class="dial-pin"></span></div>
             </div>
             <div class="unit-readouts">
@@ -170,9 +181,9 @@
               <button type="button" data-unit-action="sync" aria-label="Synchronize vent three to master beat" disabled>SYNC</button>
             </div>
           </article>
-          <article class="unit-card" data-unit-panel="3">
+          <article class="unit-card" data-unit-panel="3" data-lane="east">
             <div class="unit-card-head">
-              <div class="unit-name"><span class="unit-number">04</span><div><h3>VENT FOUR</h3><span data-unit-status>STOPPED</span><span class="relay-state" data-relay-status>STANDBY</span></div></div>
+              <div class="unit-name"><span class="unit-number">04</span><div><h3>VENT FOUR</h3><span class="unit-lane-label">EAST LANE</span><span data-unit-status>STOPPED</span><span class="relay-state" data-relay-status>STANDBY</span></div></div>
               <div class="lap-dial" data-lap-dial aria-hidden="true"><span class="dial-hand split-hand"></span><span class="dial-hand live-hand"></span><span class="dial-pin"></span></div>
             </div>
             <div class="unit-readouts">

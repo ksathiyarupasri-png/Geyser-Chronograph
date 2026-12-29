@@ -23,7 +23,18 @@
     duration: 2.8,
     initialCooldown: 7,
     initialCooldownStep: 2,
-    plumeHeight: 125
+    plumeHeight: 125,
+    syncWindowMs: 220
+  });
+  const LEVEL_TWO = Object.freeze({
+    geyserInterval: 7.5,
+    geyserIntervalStep: 1.5,
+    warning: 1.2,
+    duration: 2.4,
+    initialCooldown: 4.5,
+    initialCooldownStep: 1.5,
+    plumeHeight: 155,
+    syncWindowMs: 360
   });
   const VENT_MACHINE_OFFSET_X = 39;
   const VENT_MACHINE_HIT_RADIUS_X = 23;
@@ -40,6 +51,7 @@
   let pointerPosition = null;
   const player = { x: 480, y: FLOOR - 42, vx: 0, vy: 0, w: 27, h: 39, grounded: true, invulnerable: 0, dashTime: 0, dashCooldown: 0, facing: 1 };
   let state = "ready";
+  let selectedLevel = 1;
   let elapsed = 0;
   let score = 0;
   let lives = 3;
@@ -87,6 +99,12 @@
     relaySyncPhaseMs: null
   }));
   const unitPanels = [...document.querySelectorAll("[data-unit-panel]")];
+  const dualSyncControls = document.querySelector("[data-dual-sync-controls]");
+  const dualSyncLabel = document.querySelector("[data-dual-sync-label]");
+  const dualSyncButtons = [...document.querySelectorAll("[data-dual-sync]")];
+  const gameShell = document.querySelector(".game-shell");
+  const levelSelector = document.querySelector("[data-level-selector]");
+  const levelSelectButtons = [...document.querySelectorAll("[data-level-select]")];
   const relayPanel = document.querySelector("[data-relay-panel]");
   const relayToggle = document.querySelector("[data-relay-toggle]");
   const relayStatus = document.querySelector("[data-master-status]");
@@ -104,6 +122,7 @@
   const basinTemperature = document.querySelector("[data-basin-temperature]");
   const levelGuide = document.querySelector("[data-level-guide]");
   const guideStepLabel = document.querySelector("[data-guide-step]");
+  const guideTitle = document.querySelector("[data-guide-title]");
   const guideMessage = document.querySelector("[data-guide-message]");
   const guideProgress = document.querySelector("[data-guide-progress]");
   const guide = {
@@ -117,7 +136,7 @@
     running: false,
     startAt: 0,
     beatMs: 800,
-    windowMs: 220,
+    windowMs: LEVEL_ONE.syncWindowMs,
     nextBeat: 0,
     progress: 0,
     completed: 0,
@@ -125,6 +144,7 @@
     attemptResult: "none",
     attemptUnitIndex: -1,
     attemptUntil: 0,
+    syncedThisBeat: new Set(),
     feedback: "Start the master beat, then sync units 01–04 in order.",
     feedbackUntil: 0
   };
@@ -142,7 +162,114 @@
     return unit.lapElapsedMs + (unit.lapRunning ? now - unit.lapStartedAt : 0);
   }
 
+  function getLevelRules() {
+    return selectedLevel === 2 ? LEVEL_TWO : LEVEL_ONE;
+  }
+
+  function getRelayTargets() {
+    if (selectedLevel === 2) return relay.progress % 2 === 0 ? [0, 2] : [1, 3];
+    return [relay.progress];
+  }
+
+  function getRelaySequenceLength() {
+    return selectedLevel === 2 ? 2 : geysers.length;
+  }
+
+  function updateLevelIntro() {
+    const levelLabel = selectedLevel === 1 ? "LEVEL 01 · QUIET GEOTHERMAL BASIN" : "LEVEL 02 · SPLIT-LANE GEOTHERMAL FIELD";
+    document.getElementById("overlay-eyebrow").textContent = levelLabel;
+    document.getElementById("overlay-copy").innerHTML = selectedLevel === 1
+      ? "A gentle guided field study.<br>Follow the field guide to learn the basin controls."
+      : "Two lanes, two targets per beat.<br>Sync both lane units inside each master-beat window.";
+    startButton.innerHTML = `BEGIN LEVEL 0${selectedLevel} <span aria-hidden="true">↗</span>`;
+  }
+
+  function selectLevel(level) {
+    selectedLevel = level === 2 ? 2 : 1;
+    relay.windowMs = getLevelRules().syncWindowMs;
+    relayPanel.style.setProperty("--sync-window-ratio", `${relay.windowMs / relay.beatMs * 100}%`);
+    relayPanel.querySelector(".master-timing-track").setAttribute("aria-label", `Beat phase track. The highlighted beginning is the ${relay.windowMs} millisecond synchronization window.`);
+    gameShell.dataset.level = String(selectedLevel);
+    document.querySelector(".edition").textContent = selectedLevel === 1 ? "LEVEL 01 · BEGINNER" : "LEVEL 02 · SPLIT-LANE";
+    relayPanel.querySelector(".master-beat-pips").setAttribute("aria-label", selectedLevel === 2
+      ? "Dual target pattern: units 01 and 03, then units 02 and 04"
+      : "Four beat staggered relay");
+    levelSelectButtons.forEach(button => {
+      button.setAttribute("aria-pressed", String(Number(button.dataset.levelSelect) === selectedLevel));
+    });
+    updateLevelIntro();
+    guide.reachedFirstVent = false;
+    guide.firstVentOperated = false;
+    guide.firstTimerStarted = false;
+    guide.relayStarted = false;
+    guide.relayCompleted = false;
+    relay.running = false;
+    relay.startAt = 0;
+    relay.progress = 0;
+    relay.nextBeat = 0;
+    relay.completed = 0;
+    relay.attemptUntil = 0;
+    relay.syncedThisBeat.clear();
+    resetRelayMarks();
+    geysers.forEach(unit => {
+      unit.lapElapsedMs = 0;
+      unit.lapStartedAt = 0;
+      unit.lapRunning = false;
+      unit.splitElapsedMs = null;
+    });
+    renderChronographs();
+    renderRelay(performance.now());
+  }
+
   function renderLevelGuide(now = performance.now()) {
+    if (selectedLevel === 2) {
+      guideTitle.textContent = "LEVEL 02 · DUAL-LANE DRILL";
+      if (guide.relayCompleted) {
+        levelGuide.dataset.complete = "true";
+        guideStepLabel.textContent = "DUAL-LANE CHALLENGE CLEAR";
+        guideMessage.textContent = "Both lanes matched the master beat: 01 + 03, then 02 + 04. Dual targets verified.";
+        guideProgress.style.width = "100%";
+        return;
+      }
+
+      levelGuide.dataset.complete = "false";
+      if (!relay.running) {
+        guideStepLabel.textContent = "SPLIT-LANE DRILL";
+        guideMessage.textContent = "West lane: 01 → 02. East lane: 03 → 04. Start the relay, then sync both targets on each beat.";
+        guideProgress.style.width = "0%";
+        return;
+      }
+
+      const targets = getRelayTargets();
+      const lockedTargets = targets.filter(index => relay.syncedThisBeat.has(index));
+      const pairProgress = relay.progress + lockedTargets.length / targets.length;
+      guideStepLabel.textContent = `PAIR ${relay.progress + 1} OF 2 · ${lockedTargets.length}/2 LOCKED`;
+      guideProgress.style.width = `${pairProgress / 2 * 100}%`;
+      if (now < relay.startAt) {
+        guideMessage.textContent = "Two-beat count-in. Pair 1: WEST 01 + EAST 03 on the first cue; pair 2: WEST 02 + EAST 04 on the next.";
+        return;
+      }
+
+      const elapsedMs = now - relay.startAt;
+      const beat = Math.floor(elapsedMs / relay.beatMs);
+      const phase = elapsedMs % relay.beatMs;
+      if (beat === relay.nextBeat && phase <= relay.windowMs) {
+        const remainingTargets = targets.filter(index => !relay.syncedThisBeat.has(index));
+        if (remainingTargets.length === 1) {
+          const unit = String(remainingTargets[0] + 1).padStart(2, "0");
+          guideMessage.textContent = `CUE OPEN · Unit ${unit} is still needed. Press its SYNC now, before this beat's ${relay.windowMs} ms window closes.`;
+        } else {
+          const first = String(targets[0] + 1).padStart(2, "0");
+          const second = String(targets[1] + 1).padStart(2, "0");
+          guideMessage.textContent = `CUE OPEN · Sync both units ${first} + ${second} now, one in each lane, before the ${relay.windowMs} ms window closes.`;
+        }
+      } else {
+        guideMessage.textContent = `Wait for the next green cue. Pair ${relay.progress + 1} targets: units ${String(targets[0] + 1).padStart(2, "0")} + ${String(targets[1] + 1).padStart(2, "0")} on the same beat.`;
+      }
+      return;
+    }
+
+    guideTitle.textContent = "LEVEL 01 · FIELD GUIDE";
     const step = !guide.reachedFirstVent ? 0
       : !guide.firstVentOperated ? 1
         : !guide.firstTimerStarted ? 2
@@ -171,7 +298,7 @@
           const beat = Math.floor(elapsedMs / relay.beatMs);
           const phase = elapsedMs % relay.beatMs;
           if (beat === relay.nextBeat && phase <= relay.windowMs) {
-            message = `UNIT ${unitNumber} · BEAT ${beatNumber} OF 4 — CUE NOW. Press this unit's SYNC button inside the green 0–220 ms window.`;
+            message = `UNIT ${unitNumber} · BEAT ${beatNumber} OF 4 — CUE NOW. Press this unit's SYNC button inside the green 0–${relay.windowMs} ms window.`;
           } else if (beat === relay.nextBeat && phase > relay.windowMs) {
             message = `UNIT ${unitNumber} · BEAT ${beatNumber} OF 4 — Window closed. Wait for its next green cue; do not jump ahead.`;
           } else {
@@ -273,19 +400,24 @@
       geyser.relaySyncBeat = null;
       geyser.relaySyncPhaseMs = null;
     });
+    relay.syncedThisBeat.clear();
     relay.alignment = relay.running ? "checking" : "standby";
   }
 
   function verifyRelayAlignment() {
     const firstBeat = geysers[0] && geysers[0].relaySyncBeat;
-    const matchingUnits = geysers.filter((unit, index) =>
+    const allInWindow = geysers.every(unit =>
       unit.relaySynced &&
-      unit.relaySyncBeat === firstBeat + index &&
       Number.isFinite(unit.relaySyncPhaseMs) &&
       unit.relaySyncPhaseMs >= 0 &&
       unit.relaySyncPhaseMs <= relay.windowMs
-    ).length;
-    relay.alignment = matchingUnits === geysers.length ? "matched" : "mismatch";
+    );
+    const beatPatternMatches = selectedLevel === 2
+      ? geysers[2].relaySyncBeat === firstBeat &&
+        geysers[1].relaySyncBeat === firstBeat + 1 &&
+        geysers[3].relaySyncBeat === firstBeat + 1
+      : geysers.every((unit, index) => unit.relaySyncBeat === firstBeat + index);
+    relay.alignment = allInWindow && beatPatternMatches ? "matched" : "mismatch";
   }
 
   function toggleRelay() {
@@ -295,13 +427,16 @@
     relay.progress = 0;
     relay.nextBeat = 0;
     relay.completed = 0;
+    relay.syncedThisBeat.clear();
     resetRelayMarks();
 
     if (relay.running) {
       relay.startAt = now + relay.beatMs * 2;
       guide.relayStarted = true;
       renderLevelGuide();
-      setRelayFeedback("Listen for the master beat. Unit 01 leads.", now);
+      setRelayFeedback(selectedLevel === 2
+        ? "Count in. WEST 01 + EAST 03 are the first dual targets."
+        : "Listen for the master beat. Unit 01 leads.", now);
     } else {
       setRelayFeedback("Relay stopped. Lap timers keep running.", now);
     }
@@ -330,9 +465,18 @@
       setRelayFeedback("Beat missed. Relay resets at the next bar.", now);
     }
 
-    if (index !== relay.progress) {
+    const targets = getRelayTargets();
+    if (!targets.includes(index)) {
       showSyncAttempt(index, false, now);
-      setRelayFeedback(`Unit ${String(relay.progress + 1).padStart(2, "0")} is next.`, now);
+      setRelayFeedback(selectedLevel === 2
+        ? `Wrong lane target. Sync ${targets.map(target => String(target + 1).padStart(2, "0")).join(" + ")} on this beat.`
+        : `Unit ${String(targets[0] + 1).padStart(2, "0")} is next.`, now);
+      return;
+    }
+    if (relay.syncedThisBeat.has(index)) {
+      showSyncAttempt(index, false, now);
+      const remaining = targets.filter(target => !relay.syncedThisBeat.has(target));
+      setRelayFeedback(`Unit ${String(index + 1).padStart(2, "0")} is already locked. Sync ${remaining.map(target => String(target + 1).padStart(2, "0")).join(" + ")}.`, now);
       return;
     }
     if (beat !== relay.nextBeat) {
@@ -347,13 +491,21 @@
     }
 
     showSyncAttempt(index, true, now);
-    if (relay.progress === 0 && relay.completed > 0) resetRelayMarks();
+    if (relay.progress === 0 && relay.completed > 0 && relay.syncedThisBeat.size === 0) resetRelayMarks();
     geysers[index].relaySynced = true;
     geysers[index].relaySyncBeat = beat;
     geysers[index].relaySyncPhaseMs = phase;
-    relay.progress += 1;
-    relay.nextBeat = beat + 1;
-    if (relay.progress === geysers.length) {
+    relay.syncedThisBeat.add(index);
+    if (targets.every(target => relay.syncedThisBeat.has(target))) {
+      relay.syncedThisBeat.clear();
+      relay.progress += 1;
+      relay.nextBeat = beat + 1;
+    } else {
+      const remaining = targets.filter(target => !relay.syncedThisBeat.has(target));
+      setRelayFeedback(`Unit ${String(index + 1).padStart(2, "0")} locked. Also sync ${remaining.map(target => String(target + 1).padStart(2, "0")).join(" + ")} on this beat.`, now);
+      return;
+    }
+    if (relay.progress === getRelaySequenceLength()) {
       relay.completed += 1;
       relay.progress = 0;
       verifyRelayAlignment();
@@ -362,10 +514,15 @@
         renderLevelGuide();
       }
       setRelayFeedback(relay.alignment === "matched"
-        ? `All ${geysers.length} units match the master beat · bar ${relay.completed} verified.`
+        ? selectedLevel === 2
+          ? `Both lanes matched the master beat · dual-target bar ${relay.completed} verified.`
+          : `All ${geysers.length} units match the master beat · bar ${relay.completed} verified.`
         : `Bar ${relay.completed} failed alignment check. Retry the relay.`, now);
     } else {
-      setRelayFeedback(`Unit ${String(index + 1).padStart(2, "0")} locked. Next: unit ${String(index + 2).padStart(2, "0")}.`, now);
+      const nextTargets = getRelayTargets();
+      setRelayFeedback(selectedLevel === 2
+        ? `Both lanes locked. Next beat: units ${nextTargets.map(target => String(target + 1).padStart(2, "0")).join(" + ")}.`
+        : `Unit ${String(index + 1).padStart(2, "0")} locked. Next: unit ${String(index + 2).padStart(2, "0")}.`, now);
     }
   }
 
@@ -388,7 +545,7 @@
         resetRelayMarks();
         setRelayFeedback("Beat missed. Relay resets at the next bar.", now);
       }
-      if (relay.progress === 0 && relay.completed > 0 && beat === relay.nextBeat) resetRelayMarks();
+      if (relay.progress === 0 && relay.completed > 0 && beat === relay.nextBeat && relay.syncedThisBeat.size === 0) resetRelayMarks();
     }
 
     const countingIn = relay.running && now < relay.startAt;
@@ -412,11 +569,16 @@
         relayPhaseLabel.textContent = `NEXT CUE IN ${Math.ceil(untilCue)} MS`;
       }
     } else {
-      relayPhaseLabel.textContent = "WINDOW 0–220 MS";
+      relayPhaseLabel.textContent = `WINDOW 0–${relay.windowMs} MS`;
     }
     relayMarker.style.setProperty("--phase-percent", `${Math.max(0, Math.min(100, phasePercent))}%`);
     if (now >= relay.feedbackUntil) {
-      relay.feedback = countingIn ? "Listen for the master beat. Unit 01 leads." : relay.running ? `Sync unit ${String(relay.progress + 1).padStart(2, "0")} on its beat.` : "Start the master beat, then sync units 01–04 in order.";
+      const targets = getRelayTargets().map(index => String(index + 1).padStart(2, "0")).join(" + ");
+      relay.feedback = !relay.running
+        ? selectedLevel === 2 ? "Start relay to sync the WEST and EAST lane targets together." : "Start the master beat, then sync units 01–04 in order."
+        : countingIn
+          ? selectedLevel === 2 ? "Count in · WEST 01 + EAST 03 lead." : "Listen for the master beat. Unit 01 leads."
+          : selectedLevel === 2 ? `Sync units ${targets} together on this beat.` : `Sync unit ${targets} on its beat.`;
     }
     relayFeedback.textContent = relay.feedback;
     const matchedUnits = geysers.filter(unit => unit.relaySynced).length;
@@ -430,15 +592,30 @@
 
     relayPanel.querySelectorAll("[data-beat-pip]").forEach(pip => {
       const index = Number(pip.dataset.beatPip);
-      pip.dataset.current = String(relay.running && index === relay.progress);
+      pip.dataset.current = String(relay.running && getRelayTargets().includes(index) && !relay.syncedThisBeat.has(index));
       pip.dataset.complete = String(Boolean(geysers[index] && geysers[index].relaySynced));
+    });
+
+    const relayTargets = getRelayTargets();
+    dualSyncControls.hidden = selectedLevel !== 2;
+    dualSyncLabel.textContent = relay.running
+      ? `PAIR ${relay.progress + 1} · ${relay.syncedThisBeat.size}/2 LOCKED`
+      : "START RELAY TO ARM BOTH LANES";
+    dualSyncButtons.forEach((button, laneIndex) => {
+      const targetIndex = relayTargets[laneIndex];
+      const locked = relay.syncedThisBeat.has(targetIndex);
+      button.dataset.syncIndex = String(targetIndex);
+      button.dataset.lane = laneIndex === 0 ? "west" : "east";
+      button.dataset.syncLocked = String(locked);
+      button.textContent = `${laneIndex === 0 ? "WEST" : "EAST"} · ${String(targetIndex + 1).padStart(2, "0")}${locked ? " · LOCKED" : ""}`;
+      button.disabled = selectedLevel !== 2 || !relay.running || locked;
     });
 
     unitPanels.forEach((panel, index) => {
       const unit = geysers[index];
       if (!unit) return;
-      const target = relay.running && index === relay.progress;
-      const cue = target && beat === relay.nextBeat && phase <= relay.windowMs;
+      const target = relay.running && getRelayTargets().includes(index);
+      const cue = target && !relay.syncedThisBeat.has(index) && beat === relay.nextBeat && phase <= relay.windowMs;
       panel.dataset.relayTarget = String(target);
       panel.dataset.relayCue = String(cue);
       panel.dataset.relaySynced = String(unit.relaySynced);
@@ -458,7 +635,9 @@
 
     thermalPanel.dataset.thermalPhase = expanding ? "expansion" : "contraction";
     thermalState.textContent = expanding ? "EXPANSION" : "CONTRACTION";
-    thermalNote.textContent = expanding ? "Pressure rising · springs stay gentle" : "Pressure easing · basin settles";
+    thermalNote.textContent = selectedLevel === 2
+      ? expanding ? "Pressure rising · paired vents respond" : "Pressure easing · lanes settle"
+      : expanding ? "Pressure rising · springs stay gentle" : "Pressure easing · basin settles";
     thermalFill.style.width = `${progress * 100}%`;
     thermalMeter.setAttribute("aria-valuenow", phaseElapsed.toFixed(1));
     thermalCountdown.textContent = `SHIFT IN ${(THERMAL_PHASE_SECONDS - phaseElapsed).toFixed(1)}S`;
@@ -472,6 +651,7 @@
   }
 
   function startGame() {
+    const rules = getLevelRules();
     elapsed = 0;
     score = 0;
     lives = 3;
@@ -490,11 +670,21 @@
     geysers.forEach((geyser, i) => {
       geyser.mode = "idle";
       geyser.phase = 0;
-      geyser.cooldown = LEVEL_ONE.initialCooldown + i * LEVEL_ONE.initialCooldownStep;
+      geyser.interval = rules.geyserInterval + i * rules.geyserIntervalStep;
+      geyser.warning = rules.warning;
+      geyser.duration = rules.duration;
+      geyser.cooldown = rules.initialCooldown + i * rules.initialCooldownStep;
       geyser.height = 0;
       geyser.stabilized = false;
       geyser.safeUntil = 0;
     });
+    relay.running = false;
+    relay.startAt = 0;
+    relay.progress = 0;
+    relay.nextBeat = 0;
+    relay.completed = 0;
+    relay.syncedThisBeat.clear();
+    resetRelayMarks();
     guide.reachedFirstVent = false;
     guide.firstVentOperated = false;
     guide.firstTimerStarted = false;
@@ -502,6 +692,7 @@
     guide.relayCompleted = false;
     renderLevelGuide();
     updateHud();
+    levelSelector.hidden = true;
     overlay.classList.add("hidden");
     state = "playing";
   }
@@ -518,6 +709,7 @@
     document.getElementById("overlay-title").innerHTML = won ? "Time<br><em>well spent.</em>" : "The earth<br><em>keeps time.</em>";
     document.getElementById("overlay-copy").innerHTML = `${won ? "You mastered the springs." : "The springs claimed this round."}<br>Score: <b>${formatScore(score)}</b>${newBest ? " · NEW BEST!" : ""}`;
     startButton.innerHTML = 'PLAY AGAIN <span aria-hidden="true">↗</span>';
+    levelSelector.hidden = false;
     overlay.classList.remove("hidden");
   }
 
@@ -528,9 +720,11 @@
       document.getElementById("overlay-title").innerHTML = "Catch<br><em>your breath.</em>";
       document.getElementById("overlay-copy").textContent = "The springs will wait. Your timing will not.";
       startButton.innerHTML = 'RESUME EXPEDITION <span aria-hidden="true">↗</span>';
+      levelSelector.hidden = true;
       overlay.classList.remove("hidden");
     } else if (state === "paused") {
       state = "playing";
+      levelSelector.hidden = true;
       overlay.classList.add("hidden");
     }
   }
@@ -570,6 +764,7 @@
 
   function updateGeysers(dt) {
     const expanding = isExpansionPhase();
+    const rules = getLevelRules();
     for (const geyser of geysers) {
       if (geyser.stabilized) {
         if (elapsed < geyser.safeUntil) {
@@ -583,7 +778,9 @@
       }
 
       if (geyser.mode === "idle") {
-        geyser.cooldown -= dt * (expanding ? .9 : .72);
+        geyser.cooldown -= dt * (selectedLevel === 2
+          ? expanding ? 1.12 : .9
+          : expanding ? .9 : .72);
         if (geyser.cooldown <= 0) startEruption(geyser);
       } else {
         geyser.phase += dt;
@@ -593,8 +790,10 @@
           spawnBurst(geyser.x, FLOOR - 12, "#71d9d2", 16);
         } else if (geyser.mode === "active") {
           const progress = geyser.phase / geyser.duration;
-          const pressure = expanding ? .9 : .78;
-          geyser.height = Math.sin(Math.min(1, progress) * Math.PI) * (LEVEL_ONE.plumeHeight + (ROUND_LENGTH - elapsed) * .1) * pressure;
+          const pressure = selectedLevel === 2
+            ? expanding ? 1.12 : .94
+            : expanding ? .9 : .78;
+          geyser.height = Math.sin(Math.min(1, progress) * Math.PI) * (rules.plumeHeight + (ROUND_LENGTH - elapsed) * .1) * pressure;
           if (progress >= 1) {
             geyser.mode = "cooldown";
             geyser.phase = 0;
@@ -1175,9 +1374,11 @@
     ctx.fillStyle = "rgba(224, 208, 155, .35)";
     ctx.font = "9px DM Mono, monospace";
     ctx.textAlign = "left";
-    ctx.fillText("LEVEL 01 // QUIET BASIN", 22, 93);
+    ctx.fillText(selectedLevel === 1 ? "LEVEL 01 // QUIET BASIN" : "LEVEL 02 // SPLIT-LANE BASIN", 22, 93);
     ctx.textAlign = "right";
-    ctx.fillText("SPRINGS: " + (geysers.filter(g => g.mode === "active").length ? "GENTLE" : "RESTING"), W - 22, 93);
+    ctx.fillText(selectedLevel === 1
+      ? "SPRINGS: " + (geysers.filter(g => g.mode === "active").length ? "GENTLE" : "RESTING")
+      : "DUAL TARGETS: WEST + EAST", W - 22, 93);
     ctx.textAlign = "left";
   }
 
@@ -1214,15 +1415,19 @@
       });
     });
   });
+  dualSyncButtons.forEach(button => {
+    button.addEventListener("click", () => controlChronograph(Number(button.dataset.syncIndex), "sync"));
+  });
+  levelSelectButtons.forEach(button => {
+    button.addEventListener("click", () => selectLevel(Number(button.dataset.levelSelect)));
+  });
   relayToggle.addEventListener("click", toggleRelay);
 
   startButton.addEventListener("click", () => {
     if (state === "paused") togglePause();
     else {
-      document.getElementById("overlay-eyebrow").textContent = "LEVEL 01 · QUIET GEOTHERMAL BASIN";
       document.getElementById("overlay-title").innerHTML = "Geyser<br><em>Chronograph</em>";
-      document.getElementById("overlay-copy").innerHTML = "A gentle guided field study.<br>Follow the field guide to learn the basin controls.";
-      startButton.innerHTML = 'BEGIN LEVEL 01 <span aria-hidden="true">↗</span>';
+      updateLevelIntro();
       startGame();
     }
   });
@@ -1276,6 +1481,7 @@
   });
 
   window.addEventListener("resize", resizeCanvas);
+  selectLevel(1);
   renderLevelGuide();
   resizeCanvas();
   requestAnimationFrame(frame);
