@@ -150,7 +150,11 @@ kbd { display: inline-grid; min-width: 23px; height: 23px; place-items: center; 
 .thermal-meter-labels span:last-child { color: #a1b3a5; }
 .thermal-reading { display: grid; justify-items: end; gap: 4px; min-width: 62px; }
 .thermal-reading strong { color: #f0dfb0; font: 500 17px "Space Grotesk", sans-serif; }
+.thermal-reading small { color: #89aaa2; font: 7px "DM Mono", monospace; letter-spacing: .06em; text-align: right; }
+.thermal-reading small[data-pressure="building"] { color: #edbe84; }
+.thermal-reading small[data-pressure="active"] { color: #f18b76; animation: pressure-pulse .7s ease-in-out infinite alternate; }
 .thermal-cycle[data-thermal-phase="contraction"] .thermal-reading strong { color: #9cdbd3; }
+@keyframes pressure-pulse { to { opacity: .58; } }
 .master-relay { display: grid; grid-template-columns: 1fr 1.2fr 1.5fr auto; align-items: center; gap: 16px; margin-bottom: 10px; padding: 12px 14px; border: 1px solid rgba(115, 213, 207, .22); border-radius: 10px; background: linear-gradient(100deg, rgba(20, 54, 59, .95), rgba(11, 33, 40, .97)); }
 .master-relay[data-sync-result="correct"] { animation: relay-sync-correct .75s ease-out; }
 .master-relay[data-sync-result="incorrect"] { animation: relay-sync-incorrect .75s ease-out; }

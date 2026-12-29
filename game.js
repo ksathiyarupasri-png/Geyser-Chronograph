@@ -24,7 +24,8 @@
     initialCooldown: 7,
     initialCooldownStep: 2,
     plumeHeight: 125,
-    syncWindowMs: 220
+    syncWindowMs: 220,
+    pressureWaveSpeed: 180
   });
   const LEVEL_TWO = Object.freeze({
     geyserInterval: 7.5,
@@ -35,7 +36,8 @@
     initialCooldownStep: 1.5,
     plumeHeight: 155,
     syncWindowMs: 260,
-    thermalPhaseSeconds: 6
+    thermalPhaseSeconds: 6,
+    pressureWaveSpeed: 300
   });
   const VENT_MACHINE_OFFSET_X = 39;
   const VENT_MACHINE_HIT_RADIUS_X = 23;
@@ -61,6 +63,7 @@
   let lastFrame = 0;
   let particles = [];
   let droplets = [];
+  let pressureWaves = [];
   let shake = 0;
   let best = Number(localStorage.getItem("geyserChronographBest") || 0);
   bestElement.textContent = formatScore(best);
@@ -127,6 +130,7 @@
   const thermalMeter = document.querySelector(".thermal-meter");
   const thermalCountdown = document.querySelector("[data-thermal-countdown]");
   const basinTemperature = document.querySelector("[data-basin-temperature]");
+  const routePressure = document.querySelector("[data-route-pressure]");
   const levelGuide = document.querySelector("[data-level-guide]");
   const guideStepLabel = document.querySelector("[data-guide-step]");
   const guideTitle = document.querySelector("[data-guide-title]");
@@ -186,7 +190,7 @@
     const levelLabel = selectedLevel === 1 ? "LEVEL 01 · QUIET GEOTHERMAL BASIN" : "LEVEL 02 · SPLIT-LANE GEOTHERMAL FIELD";
     document.getElementById("overlay-eyebrow").textContent = levelLabel;
     document.getElementById("overlay-copy").innerHTML = selectedLevel === 1
-      ? "A gentle guided field study.<br>Follow the field guide to learn the basin controls."
+      ? "A gentle guided field study.<br>Watch the low pressure fronts and learn to route around them."
       : "Two lanes, two targets per beat.<br>Sync both lane units inside each master-beat window.";
     startButton.innerHTML = `BEGIN LEVEL 0${selectedLevel} <span aria-hidden="true">↗</span>`;
   }
@@ -242,7 +246,7 @@
       levelGuide.dataset.complete = "false";
       if (!relay.running) {
         guideStepLabel.textContent = "SPLIT-LANE DRILL";
-        guideMessage.textContent = "West lane: 01 → 02. East lane: 03 → 04. Start the relay, then sync both targets on each beat.";
+        guideMessage.textContent = "West lane: 01 → 02. East lane: 03 → 04. Start the relay; jump or stabilize vents to clear crossing pressure fronts.";
         guideProgress.style.width = "0%";
         return;
       }
@@ -284,7 +288,7 @@
             : guide.relayCompleted ? 8
               : 4 + relay.progress;
     const instructions = [
-      "Move to vent 01 with the arrow keys or A/D. This basin is calm; take your time.",
+      "Move to vent 01 with the arrow keys or A/D. Pressure fronts travel along the ground; jump over them or stabilize their vent.",
       "At vent 01, press E, key 1, OPERATE, or click its numbered console.",
       "Start vent 01's lap timer below with START. Each unit keeps its own time.",
       "Start the master relay below. It gives a two-beat count-in before unit 01 leads.",
@@ -668,6 +672,7 @@
     clock = 0;
     particles = [];
     droplets = [];
+    pressureWaves = [];
     player.x = 480;
     player.y = FLOOR - player.h;
     player.vx = 0;
@@ -771,6 +776,20 @@
     }
   }
 
+  function emitPressureWaves(geyser) {
+    const speed = getLevelRules().pressureWaveSpeed * (1 + getThermalIntensity() * .18);
+    for (const direction of [-1, 1]) {
+      pressureWaves.push({
+        source: geyser,
+        x: geyser.x,
+        direction,
+        speed,
+        phase: random(0, Math.PI * 2),
+        hit: false
+      });
+    }
+  }
+
   function updateGeysers(dt) {
     const expanding = isExpansionPhase();
     const rules = getLevelRules();
@@ -796,6 +815,7 @@
         if (geyser.mode === "warning" && geyser.phase >= geyser.warning) {
           geyser.mode = "active";
           geyser.phase = 0;
+          emitPressureWaves(geyser);
           spawnBurst(geyser.x, FLOOR - 12, "#71d9d2", 16);
         } else if (geyser.mode === "active") {
           const progress = geyser.phase / geyser.duration;
@@ -822,10 +842,37 @@
     }
   }
 
+  function updatePressureWaves(dt) {
+    if (state !== "playing") return;
+    for (const wave of pressureWaves) {
+      wave.x += wave.direction * wave.speed * dt;
+      wave.phase += dt * 8;
+      const onGround = player.y + player.h >= FLOOR - 27 && player.y < FLOOR - 4;
+      if (!wave.hit && player.invulnerable <= 0 && player.dashTime <= 0
+        && onGround && Math.abs(player.x - wave.x) <= player.w / 2 + 17) {
+        wave.hit = true;
+        if (selectedLevel === 2) {
+          hitPlayer();
+        } else {
+          player.vx = wave.direction * 245;
+          player.vy = -180;
+          player.grounded = false;
+          player.invulnerable = .45;
+          spawnBurst(player.x, FLOOR - 8, "#86d9d1", 9);
+        }
+        if (state !== "playing") break;
+      }
+    }
+    pressureWaves = pressureWaves.filter(wave =>
+      !wave.hit && wave.x > -32 && wave.x < W + 32
+    );
+  }
+
   function stabilizeVent(geyser) {
     if (state !== "playing" || !geyser || geyser.stabilized) return;
 
     geyser.stabilized = true;
+    pressureWaves = pressureWaves.filter(wave => wave.source !== geyser);
     if (geysers.indexOf(geyser) === 0) {
       guide.firstVentOperated = true;
       renderLevelGuide();
@@ -963,6 +1010,7 @@
     updatePlayer(dt);
     updateLevelGuide();
     updateGeysers(dt);
+    updatePressureWaves(dt);
     updateCollectibles(dt);
     updateEffects(dt);
     if (Math.floor(elapsed * 4) !== Math.floor((elapsed - dt) * 4)) updateHud();
@@ -1240,6 +1288,26 @@
     }
   }
 
+  function drawPressureWaves() {
+    for (const wave of pressureWaves) {
+      const pulse = Math.sin(wave.phase);
+      ctx.save();
+      ctx.translate(wave.x, FLOOR - 5);
+      ctx.strokeStyle = selectedLevel === 2 ? "rgba(255, 139, 105, .78)" : "rgba(129, 219, 211, .68)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-12, 0);
+      ctx.quadraticCurveTo(-5, -9 - pulse * 2, 0, -16 - pulse * 3);
+      ctx.quadraticCurveTo(5, -8 + pulse * 2, 12, 0);
+      ctx.stroke();
+      ctx.fillStyle = selectedLevel === 2 ? "rgba(255, 166, 119, .55)" : "rgba(155, 231, 220, .45)";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   function drawVentMachines() {
     let pointerOnMachine = false;
     for (let index = 0; index < geysers.length; index++) {
@@ -1398,11 +1466,28 @@
     drawAmbientDetails();
     drawGeysers();
     drawGround();
+    drawPressureWaves();
     drawVentMachines();
     drawCollectibles();
     drawPlayer();
     drawParticles();
     ctx.restore();
+  }
+
+  function renderRoutePressure() {
+    if (!routePressure) return;
+    const warning = geysers.some(geyser => geyser.mode === "warning");
+    const active = pressureWaves.length > 0;
+    if (active) {
+      routePressure.dataset.pressure = "active";
+      routePressure.textContent = `${pressureWaves.length} PRESSURE FRONT${pressureWaves.length === 1 ? "" : "S"} · JUMP OR CLEAR`;
+    } else if (warning) {
+      routePressure.dataset.pressure = "building";
+      routePressure.textContent = "PRESSURE BUILDING · WATCH VENTS";
+    } else {
+      routePressure.dataset.pressure = "clear";
+      routePressure.textContent = "ROUTE CLEAR · WATCH VENTS";
+    }
   }
 
   function frame(timestamp) {
@@ -1413,6 +1498,7 @@
     renderChronographs();
     renderRelay(performance.now());
     renderThermalCycle();
+    renderRoutePressure();
     draw();
     requestAnimationFrame(frame);
   }
