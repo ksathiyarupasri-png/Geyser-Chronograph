@@ -38,7 +38,7 @@
           <button id="pause-button" class="icon-button" type="button" aria-label="Pause game" title="Pause (P)">Ⅱ</button>
         </div>
 
-        <canvas id="game" width="960" height="600" aria-label="Game field. Move with arrow keys or A and D, jump with Space or Up, and dash with Shift."></canvas>
+        <canvas id="game" width="960" height="600" aria-label="Game field. Move with arrow keys or A and D, jump with Space or Up, dash with Shift, and operate nearby vent machines with E."></canvas>
 
         <div id="overlay" class="overlay">
           <div class="overlay-card">
@@ -49,6 +49,7 @@
               <span><span class="instruction-keys"><kbd>←</kbd><kbd>→</kbd></span><small>MOVE</small></span>
               <span><span class="instruction-keys"><kbd>SPACE</kbd><kbd>↑</kbd></span><small>JUMP</small></span>
               <span><span class="instruction-keys"><kbd>SHIFT</kbd></span><small>DASH</small></span>
+              <span><span class="instruction-keys"><kbd>E</kbd></span><small>OPERATE</small></span>
             </div>
             <button id="start-button" class="start-button" type="button">PLAY <span aria-hidden="true">↗</span></button>
             <div class="best-score">BEST RUN <b id="best-score">0000</b></div>
@@ -60,6 +61,7 @@
           <button type="button" data-control="right" aria-label="Move right">›</button>
           <button type="button" data-control="jump" aria-label="Jump">JUMP</button>
           <button type="button" data-control="dash" aria-label="Dash">DASH</button>
+          <button type="button" data-control="operate" aria-label="Operate nearby vent machine">OPERATE</button>
         </div>
       </section>
 

@@ -46,7 +46,9 @@
     duration: 1.8,
     height: 0,
     mode: "idle",
-    cooldown: random(.1, 2.2)
+    cooldown: random(.1, 2.2),
+    stabilized: false,
+    safeUntil: 0
   }));
 
   function resizeCanvas() {
@@ -77,6 +79,8 @@
       geyser.phase = 0;
       geyser.cooldown = .5 + i * .38;
       geyser.height = 0;
+      geyser.stabilized = false;
+      geyser.safeUntil = 0;
     });
     updateHud();
     overlay.classList.add("hidden");
@@ -147,6 +151,17 @@
 
   function updateGeysers(dt) {
     for (const geyser of geysers) {
+      if (geyser.stabilized) {
+        if (elapsed < geyser.safeUntil) {
+          geyser.mode = "idle";
+          geyser.phase = 0;
+          geyser.height = 0;
+          continue;
+        }
+        geyser.stabilized = false;
+        geyser.cooldown = 1.1;
+      }
+
       if (geyser.mode === "idle") {
         geyser.cooldown -= dt;
         if (geyser.cooldown <= 0) startEruption(geyser);
@@ -176,6 +191,32 @@
         if (overlapsX && overlapsY) hitPlayer();
       }
     }
+  }
+
+  function operateNearestVent() {
+    if (state !== "playing" || !player.grounded) return;
+
+    let nearest = null;
+    let nearestDistance = Infinity;
+    for (const geyser of geysers) {
+      const distance = Math.abs(player.x - geyser.x);
+      if (distance < nearestDistance) {
+        nearest = geyser;
+        nearestDistance = distance;
+      }
+    }
+
+    if (!nearest || nearestDistance > 82 || nearest.stabilized) return;
+
+    nearest.stabilized = true;
+    nearest.safeUntil = elapsed + 5;
+    nearest.mode = "idle";
+    nearest.phase = 0;
+    nearest.height = 0;
+    score += 125;
+    charge = Math.min(100, charge + 20);
+    spawnBurst(nearest.x, FLOOR - 14, "#f2d274", 14);
+    updateHud();
   }
 
   function hitPlayer() {
@@ -495,6 +536,59 @@
     }
   }
 
+  function drawVentMachines() {
+    for (const geyser of geysers) {
+      const x = geyser.x + 39;
+      const y = FLOOR - 32;
+      const inRange = state === "playing" && player.grounded && Math.abs(player.x - geyser.x) <= 82;
+      const active = geyser.stabilized;
+
+      ctx.strokeStyle = "#526b5c";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(geyser.x + 13, FLOOR - 3);
+      ctx.lineTo(x - 15, FLOOR - 3);
+      ctx.lineTo(x - 15, FLOOR - 12);
+      ctx.stroke();
+
+      ctx.fillStyle = "#394e48";
+      ctx.fillRect(x - 15, y + 9, 31, 23);
+      ctx.fillStyle = "#748779";
+      ctx.fillRect(x - 18, y + 7, 37, 5);
+      ctx.fillStyle = "#263b3b";
+      ctx.fillRect(x - 11, y + 13, 23, 15);
+      ctx.strokeStyle = active ? "#a4db9a" : "#c5bd88";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y + 20, 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = active ? "#b9ed9b" : "#ecd486";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x, y + 20);
+      ctx.lineTo(x + (active ? 2 : 4), y + 16);
+      ctx.stroke();
+      ctx.fillStyle = active ? "#aee58d" : "#dfa967";
+      ctx.beginPath();
+      ctx.arc(x + 11, y + 14, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (inRange) {
+        const label = active ? `STABLE ${Math.ceil(geyser.safeUntil - elapsed)}s` : "E  OPERATE";
+        ctx.font = "9px DM Mono, monospace";
+        const width = ctx.measureText(label).width + 16;
+        ctx.fillStyle = "rgba(12, 31, 33, .9)";
+        ctx.beginPath();
+        ctx.roundRect(x - width / 2, y - 25, width, 18, 5);
+        ctx.fill();
+        ctx.fillStyle = active ? "#b9ed9b" : "#f2d274";
+        ctx.textAlign = "center";
+        ctx.fillText(label, x, y - 13);
+        ctx.textAlign = "left";
+      }
+    }
+  }
+
   function drawCollectibles() {
     for (const drop of droplets) {
       const y = drop.y + Math.sin(drop.phase) * 4;
@@ -578,6 +672,7 @@
     drawAmbientDetails();
     drawGeysers();
     drawGround();
+    drawVentMachines();
     drawCollectibles();
     drawPlayer();
     drawParticles();
@@ -608,6 +703,7 @@
   window.addEventListener("keydown", event => {
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space"].includes(event.code)) event.preventDefault();
     keys.add(event.code);
+    if (event.code === "KeyE" && !event.repeat) operateNearestVent();
     if (event.code === "KeyP" && !event.repeat) togglePause();
     if (event.code === "Enter" && (state === "ready" || state === "over")) startButton.click();
   });
@@ -623,6 +719,7 @@
       if (control === "left" || control === "right" || control === "jump") touch[control] = pressed;
       if (control === "dash" && pressed) keys.add("ShiftRight");
       if (control === "dash" && !pressed) keys.delete("ShiftRight");
+      if (control === "operate" && pressed) operateNearestVent();
     };
     button.addEventListener("pointerdown", event => {
       event.preventDefault();
