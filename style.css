@@ -117,6 +117,38 @@ kbd { display: inline-grid; min-width: 23px; height: 23px; place-items: center; 
 
 .mobile-controls { display: none; }
 
+.chronograph-deck { margin-top: 21px; }
+.deck-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 11px; }
+.deck-eyebrow { color: #e6c77e; font: 9px "DM Mono", monospace; letter-spacing: .16em; }
+.deck-heading h2 { margin: 5px 0 0; color: #e6eeDF; font: 500 21px "Space Grotesk", sans-serif; letter-spacing: -.025em; }
+.deck-heading p { margin: 0 0 2px; color: #7f9997; font: 10px "DM Mono", monospace; }
+.unit-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.unit-card { min-width: 0; padding: 14px; border: 1px solid rgba(151, 196, 187, .17); border-radius: 10px; background: linear-gradient(145deg, rgba(17, 47, 54, .9), rgba(9, 29, 37, .96)); }
+.unit-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.unit-name { display: flex; align-items: center; gap: 9px; }
+.unit-number { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid rgba(230, 199, 126, .45); border-radius: 50%; color: #e6c77e; font: 10px "DM Mono", monospace; }
+.unit-name h3 { margin: 0 0 4px; color: #dce8df; font: 500 10px "DM Mono", monospace; letter-spacing: .08em; }
+.unit-name [data-unit-status] { color: #78918e; font: 8px "DM Mono", monospace; letter-spacing: .1em; }
+.unit-card[data-running="true"] .unit-name [data-unit-status] { color: #a7dca2; }
+.lap-dial { position: relative; flex: 0 0 42px; width: 42px; height: 42px; overflow: hidden; border: 1px solid rgba(196, 220, 198, .35); border-radius: 50%; background: radial-gradient(circle, #102d32 62%, transparent 64%), repeating-conic-gradient(from -2deg, rgba(225, 233, 203, .64) 0deg 1deg, transparent 1deg 30deg); }
+.dial-hand { position: absolute; bottom: 50%; left: 50%; width: 1.5px; transform: translateX(-50%) rotate(var(--angle, 0deg)); transform-origin: bottom center; }
+.live-hand { height: 15px; background: #e5c777; }
+.split-hand { height: 17px; width: 1px; background: #73d5cf; opacity: 0; }
+.unit-card[data-split-active="true"] .split-hand { opacity: 1; }
+.dial-pin { position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; border-radius: 50%; background: #f0eddd; transform: translate(-50%, -50%); }
+.unit-readouts { display: flex; justify-content: space-between; gap: 8px; margin: 13px 0 11px; padding: 9px 0; border-top: 1px solid rgba(189, 215, 198, .1); border-bottom: 1px solid rgba(189, 215, 198, .1); }
+.unit-readouts div { display: grid; gap: 4px; min-width: 0; }
+.unit-readouts div:last-child { text-align: right; }
+.unit-readouts span { color: #75918e; font: 8px "DM Mono", monospace; letter-spacing: .1em; }
+.unit-readouts strong { color: #f1e7bf; font: 500 13px "DM Mono", monospace; }
+.unit-readouts div:last-child strong { color: #91d7ce; }
+.unit-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.unit-actions button { min-width: 0; padding: 8px 3px; border: 1px solid rgba(181, 213, 196, .16); border-radius: 5px; color: #a8c0b9; background: rgba(215, 234, 210, .045); font: 8px "DM Mono", monospace; letter-spacing: .06em; cursor: pointer; }
+.unit-actions button:hover:not(:disabled) { border-color: rgba(230, 199, 126, .55); color: #f0d58f; background: rgba(230, 199, 126, .08); }
+.unit-actions button:first-child { color: #18251f; border-color: #e6cb81; background: #e6cb81; }
+.unit-actions button:first-child:hover { color: #18251f; background: #f1d991; }
+.unit-actions button:disabled { opacity: .4; cursor: default; }
+
 @media (max-width: 650px) {
   body { padding: 12px; align-items: start; padding-top: max(14px, env(safe-area-inset-top)); }
   .topbar { height: 37px; margin-bottom: 8px; font-size: 8px; }
@@ -145,6 +177,11 @@ kbd { display: inline-grid; min-width: 23px; height: 23px; place-items: center; 
   .mobile-controls [data-control="right"] { margin-right: auto; }
   .mobile-controls [data-control="jump"] { min-width: 64px; }
   .mobile-controls [data-control="operate"] { min-width: 64px; }
+  .chronograph-deck { margin-top: 17px; }
+  .deck-heading h2 { font-size: 19px; }
+  .deck-heading p { max-width: 140px; text-align: right; font-size: 8px; line-height: 1.5; }
+  .unit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .unit-card { padding: 11px; }
   .footer { gap: 10px; font-size: 7px; letter-spacing: .06em; }
   .footer span:last-child { text-align: right; }
 }
@@ -157,4 +194,7 @@ kbd { display: inline-grid; min-width: 23px; height: 23px; place-items: center; 
   .mobile-controls button { min-width: 40px; padding: 0 6px; font-size: 8px; }
   .mobile-controls [data-control="jump"],
   .mobile-controls [data-control="operate"] { min-width: 54px; }
+  .deck-heading { align-items: start; flex-direction: column; gap: 5px; }
+  .deck-heading p { max-width: none; text-align: left; }
+  .unit-grid { grid-template-columns: 1fr; }
 }

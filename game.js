@@ -54,8 +54,74 @@
     mode: "idle",
     cooldown: random(.1, 2.2),
     stabilized: false,
-    safeUntil: 0
+    safeUntil: 0,
+    lapElapsedMs: 0,
+    lapStartedAt: 0,
+    lapRunning: false,
+    splitElapsedMs: null
   }));
+  const unitPanels = [...document.querySelectorAll("[data-unit-panel]")];
+
+  function formatLapTime(timeMs) {
+    const centiseconds = Math.floor(timeMs / 10);
+    const minutes = Math.floor(centiseconds / 6000);
+    const seconds = Math.floor(centiseconds / 100) % 60;
+    const hundredths = centiseconds % 100;
+    return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(hundredths).padStart(2, "0")}`;
+  }
+
+  function getLapElapsed(unit, now) {
+    return unit.lapElapsedMs + (unit.lapRunning ? now - unit.lapStartedAt : 0);
+  }
+
+  function renderChronographs() {
+    const now = performance.now();
+    unitPanels.forEach((panel, index) => {
+      const unit = geysers[index];
+      if (!unit) return;
+
+      const elapsedMs = getLapElapsed(unit, now);
+      const splitActive = unit.splitElapsedMs !== null;
+      const liveHand = panel.querySelector(".live-hand");
+      const splitHand = panel.querySelector(".split-hand");
+      liveHand.style.setProperty("--angle", `${(elapsedMs % 60000) / 60000 * 360}deg`);
+      splitHand.style.setProperty("--angle", `${((unit.splitElapsedMs || 0) % 60000) / 60000 * 360}deg`);
+      panel.dataset.running = String(unit.lapRunning);
+      panel.dataset.splitActive = String(splitActive);
+      panel.querySelector("[data-unit-time]").textContent = formatLapTime(elapsedMs);
+      panel.querySelector("[data-unit-split]").textContent = splitActive ? formatLapTime(unit.splitElapsedMs) : "--:--.--";
+      panel.querySelector("[data-unit-status]").textContent = unit.lapRunning ? "RUNNING" : "STOPPED";
+      panel.querySelector('[data-unit-action="toggle"]').textContent = unit.lapRunning ? "STOP" : "START";
+      const splitButton = panel.querySelector('[data-unit-action="split"]');
+      splitButton.textContent = splitActive ? "REJOIN" : "SPLIT";
+      splitButton.disabled = !unit.lapRunning;
+    });
+  }
+
+  function controlChronograph(index, action) {
+    const unit = geysers[index];
+    if (!unit) return;
+
+    const now = performance.now();
+    if (action === "toggle") {
+      if (unit.lapRunning) {
+        unit.lapElapsedMs = getLapElapsed(unit, now);
+        unit.lapRunning = false;
+      } else {
+        unit.lapStartedAt = now;
+        unit.lapRunning = true;
+      }
+    } else if (action === "split" && unit.lapRunning) {
+      unit.splitElapsedMs = unit.splitElapsedMs === null ? getLapElapsed(unit, now) : null;
+    } else if (action === "reset") {
+      unit.lapElapsedMs = 0;
+      unit.lapStartedAt = 0;
+      unit.lapRunning = false;
+      unit.splitElapsedMs = null;
+    }
+
+    renderChronographs();
+  }
 
   function resizeCanvas() {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -700,9 +766,18 @@
     lastFrame = timestamp;
     update(dt);
     if (state !== "playing") updateEffects(dt);
+    renderChronographs();
     draw();
     requestAnimationFrame(frame);
   }
+
+  unitPanels.forEach(panel => {
+    panel.querySelectorAll("[data-unit-action]").forEach(button => {
+      button.addEventListener("click", () => {
+        controlChronograph(Number(panel.dataset.unitPanel), button.dataset.unitAction);
+      });
+    });
+  });
 
   startButton.addEventListener("click", () => {
     if (state === "paused") togglePause();
