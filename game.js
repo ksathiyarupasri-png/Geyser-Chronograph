@@ -102,6 +102,9 @@
     progress: 0,
     completed: 0,
     alignment: "standby",
+    attemptResult: "none",
+    attemptUnitIndex: -1,
+    attemptUntil: 0,
     feedback: "Start the master beat, then sync units 01–04 in order.",
     feedbackUntil: 0
   };
@@ -176,6 +179,19 @@
     relay.feedbackUntil = now + 1300;
   }
 
+  function showSyncAttempt(index, correct, now) {
+    relay.attemptResult = correct ? "correct" : "incorrect";
+    relay.attemptUnitIndex = index;
+    relay.attemptUntil = now + 750;
+    relayPanel.dataset.syncResult = "none";
+    unitPanels.forEach(panel => { panel.dataset.syncResult = "none"; });
+    const unitPanel = unitPanels[index];
+    void relayPanel.offsetWidth;
+    if (unitPanel) void unitPanel.offsetWidth;
+    relayPanel.dataset.syncResult = relay.attemptResult;
+    if (unitPanel) unitPanel.dataset.syncResult = relay.attemptResult;
+  }
+
   function resetRelayMarks() {
     geysers.forEach(geyser => {
       geyser.relaySynced = false;
@@ -200,6 +216,7 @@
   function toggleRelay() {
     const now = performance.now();
     relay.running = !relay.running;
+    relay.attemptUntil = 0;
     relay.progress = 0;
     relay.nextBeat = 0;
     relay.completed = 0;
@@ -216,10 +233,12 @@
 
   function trySyncUnit(index, now = performance.now()) {
     if (!relay.running) {
+      showSyncAttempt(index, false, now);
       setRelayFeedback("Start the master beat before syncing units.", now);
       return;
     }
     if (now < relay.startAt) {
+      showSyncAttempt(index, false, now);
       setRelayFeedback("Listen for the count-in. Unit 01 leads.", now);
       return;
     }
@@ -235,18 +254,22 @@
     }
 
     if (index !== relay.progress) {
+      showSyncAttempt(index, false, now);
       setRelayFeedback(`Unit ${String(relay.progress + 1).padStart(2, "0")} is next.`, now);
       return;
     }
     if (beat !== relay.nextBeat) {
+      showSyncAttempt(index, false, now);
       setRelayFeedback(beat < relay.nextBeat ? "Wait for the next master beat." : "Wait for the next bar.", now);
       return;
     }
     if (phase > relay.windowMs) {
+      showSyncAttempt(index, false, now);
       setRelayFeedback("Late sync. Listen for this unit on the next bar.", now);
       return;
     }
 
+    showSyncAttempt(index, true, now);
     if (relay.progress === 0 && relay.completed > 0) resetRelayMarks();
     geysers[index].relaySynced = true;
     geysers[index].relaySyncBeat = beat;
@@ -268,6 +291,8 @@
   function renderRelay(now) {
     relayPanel.dataset.running = String(relay.running);
     relayPanel.dataset.alignment = relay.alignment;
+    const attemptActive = now < relay.attemptUntil;
+    relayPanel.dataset.syncResult = attemptActive ? relay.attemptResult : "none";
     relayToggle.textContent = relay.running ? "STOP RELAY" : "START RELAY";
 
     let beat = -1;
@@ -336,6 +361,7 @@
       panel.dataset.relayTarget = String(target);
       panel.dataset.relayCue = String(cue);
       panel.dataset.relaySynced = String(unit.relaySynced);
+      panel.dataset.syncResult = attemptActive && relay.attemptUnitIndex === index ? relay.attemptResult : "none";
       panel.querySelector("[data-relay-status]").textContent = !relay.running ? "STANDBY" : cue ? "SYNC NOW" : unit.relaySynced ? "SYNCED" : target ? countingIn ? "PREPARE" : "ON DECK" : "IN QUEUE";
       panel.querySelector('[data-unit-action="sync"]').disabled = !relay.running;
     });
