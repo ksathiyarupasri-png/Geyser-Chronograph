@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#071827">
+    <title>Geyser Chronograph</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Geyser Chronograph home">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <span>GEYSER <b>CHRONOGRAPH</b></span>
+        </a>
+        <span class="edition">FIELD STUDY Nº 07</span>
+      </header>
+
+      <section class="game-frame" aria-label="Geyser Chronograph arcade game">
+        <div class="game-hud" aria-live="polite">
+          <div class="hud-block">
+            <span class="hud-label">SCORE</span>
+            <strong id="score">0000</strong>
+          </div>
+          <div class="hud-block timer-block">
+            <span class="hud-label">TIME</span>
+            <strong id="time">60</strong>
+          </div>
+          <div class="hud-block lives-block">
+            <span class="hud-label">LIVES</span>
+            <strong id="lives" aria-label="3 lives">♥ ♥ ♥</strong>
+          </div>
+          <div class="charge-wrap">
+            <span class="hud-label">CHRONO CHARGE</span>
+            <div class="charge-track"><span id="charge"></span></div>
+          </div>
+          <button id="pause-button" class="icon-button" type="button" aria-label="Pause game" title="Pause (P)">Ⅱ</button>
+        </div>
+
+        <canvas id="game" width="960" height="600" aria-label="Game field. Move with arrow keys or A and D, jump with Space or Up, and dash with Shift."></canvas>
+
+        <div id="overlay" class="overlay">
+          <div class="overlay-card">
+            <div class="eyebrow" id="overlay-eyebrow">A TIMING ARCADE</div>
+            <h1 id="overlay-title">Geyser<br><em>Chronograph</em></h1>
+            <p id="overlay-copy">Read the earth. Ride the rhythm.<br>Collect chrono sparks and survive the springs.</p>
+            <div class="instructions">
+              <span><kbd>←</kbd> <kbd>→</kbd><small>MOVE</small></span>
+              <span><kbd>SPACE</kbd><small>JUMP</small></span>
+              <span><kbd>SHIFT</kbd><small>DASH</small></span>
+            </div>
+            <button id="start-button" class="start-button" type="button">BEGIN EXPEDITION <span aria-hidden="true">↗</span></button>
+            <div class="best-score">BEST RUN <b id="best-score">0000</b></div>
+          </div>
+        </div>
+
+        <div class="mobile-controls" aria-label="Touch controls">
+          <button type="button" data-control="left" aria-label="Move left">‹</button>
+          <button type="button" data-control="right" aria-label="Move right">›</button>
+          <button type="button" data-control="jump" aria-label="Jump">JUMP</button>
+          <button type="button" data-control="dash" aria-label="Dash">DASH</button>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span>YELLOWSTONE CALDERA · 44°25′N 110°35′W</span>
+        <span>WATCH THE WARNING GLOW. THEN MOVE.</span>
+      </footer>
+    </main>
+    <script src="game.js"></script>
+  </body>
+</html>
