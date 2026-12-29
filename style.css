@@ -136,6 +136,11 @@ kbd { display: inline-grid; min-width: 23px; height: 23px; place-items: center; 
 .master-beat-pips span { display: grid; width: 23px; height: 18px; place-items: center; border: 1px solid rgba(174, 211, 191, .18); border-radius: 4px; color: #76908b; font: 8px "DM Mono", monospace; }
 .master-beat-pips span[data-current="true"] { border-color: #7ed8cb; color: #102924; background: #91e0ce; }
 .master-beat-pips span[data-complete="true"] { border-color: rgba(145, 224, 206, .55); color: #a7dbbd; }
+.master-timing-track { position: relative; height: 6px; overflow: visible; border-radius: 5px; background: rgba(183, 210, 192, .13); }
+.master-sync-window { position: absolute; inset: 0 auto 0 0; width: var(--sync-window-ratio, 27.5%); border-radius: inherit; background: rgba(115, 213, 207, .58); box-shadow: 0 0 8px rgba(115, 213, 207, .22); }
+.master-timing-marker { position: absolute; z-index: 1; top: -3px; left: var(--phase-percent, 0%); width: 2px; height: 12px; border-radius: 2px; background: #f3dc91; box-shadow: 0 0 7px rgba(243, 220, 145, .55); transform: translateX(-50%); }
+.master-timing-labels { display: flex; justify-content: space-between; gap: 6px; color: #77918d; font: 7px "DM Mono", monospace; letter-spacing: .06em; }
+.master-timing-labels strong { color: #a5d8cf; font-weight: 400; text-align: right; }
 .master-relay > p { margin: 0; color: #829b95; font: 9px/1.5 "DM Mono", monospace; }
 .master-relay-toggle { min-width: 116px; padding: 10px 12px; border: 0; border-radius: 5px; color: #17231f; background: #e6cb81; font: 600 9px "DM Mono", monospace; letter-spacing: .08em; cursor: pointer; }
 .master-relay-toggle:hover { background: #f1d991; }

@@ -86,6 +86,10 @@
             <div class="master-beat-pips" aria-label="Four beat staggered relay">
               <span data-beat-pip="0">01</span><span data-beat-pip="1">02</span><span data-beat-pip="2">03</span><span data-beat-pip="3">04</span>
             </div>
+            <div class="master-timing-track" role="img" aria-label="Beat phase track. The highlighted beginning is the 220 millisecond synchronization window.">
+              <span class="master-sync-window"></span><span class="master-timing-marker" data-master-marker></span>
+            </div>
+            <div class="master-timing-labels"><span>BEAT PHASE</span><strong data-phase-label>WINDOW 0–220 MS</strong></div>
           </div>
           <p data-relay-feedback>Start the master beat, then sync units 01–04 in order.</p>
           <button class="master-relay-toggle" type="button" data-relay-toggle>START RELAY</button>

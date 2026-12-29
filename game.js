@@ -66,6 +66,8 @@
   const relayToggle = document.querySelector("[data-relay-toggle]");
   const relayStatus = document.querySelector("[data-master-status]");
   const relayReadout = document.querySelector("[data-master-readout]");
+  const relayMarker = document.querySelector("[data-master-marker]");
+  const relayPhaseLabel = document.querySelector("[data-phase-label]");
   const relayFeedback = document.querySelector("[data-relay-feedback]");
   const relay = {
     running: false,
@@ -78,6 +80,7 @@
     feedback: "Start the master beat, then sync units 01–04 in order.",
     feedbackUntil: 0
   };
+  relayPanel.style.setProperty("--sync-window-ratio", `${relay.windowMs / relay.beatMs * 100}%`);
 
   function formatLapTime(timeMs) {
     const centiseconds = Math.floor(timeMs / 10);
@@ -235,9 +238,29 @@
     }
 
     const countingIn = relay.running && now < relay.startAt;
-    relayPanel.dataset.pulse = String(relay.running && beat >= 0 && phase < 150);
+    relayPanel.dataset.pulse = String(relay.running && beat >= 0 && phase <= relay.windowMs);
     relayStatus.textContent = !relay.running ? "STANDBY" : countingIn ? "COUNT IN" : relay.completed > 0 && relay.progress === 0 && beat === relay.nextBeat - 1 ? `SYNCED · ${relay.completed}` : "RELAY ACTIVE";
     relayReadout.textContent = !relay.running ? "RELAY OFFLINE" : countingIn ? `READY IN ${Math.ceil((relay.startAt - now) / relay.beatMs)}` : `BAR ${String(Math.floor(beat / 4) + 1).padStart(2, "0")} · BEAT ${(beat % 4) + 1}`;
+    let phasePercent = 0;
+    if (countingIn) {
+      const remaining = relay.startAt - now;
+      phasePercent = ((relay.beatMs - (remaining % relay.beatMs)) / relay.beatMs) * 100;
+      relayPhaseLabel.textContent = `FIRST BEAT IN ${Math.ceil(remaining)} MS`;
+    } else if (relay.running) {
+      phasePercent = (phase / relay.beatMs) * 100;
+      if (beat === relay.nextBeat && phase <= relay.windowMs) {
+        relayPhaseLabel.textContent = `IN WINDOW · +${Math.floor(phase)} MS`;
+      } else if (beat === relay.nextBeat) {
+        const nextPass = (relay.nextBeat + 4 - beat) * relay.beatMs - phase;
+        relayPhaseLabel.textContent = `WINDOW CLOSED · ${Math.ceil(nextPass)} MS`;
+      } else {
+        const untilCue = (relay.nextBeat - beat) * relay.beatMs - phase;
+        relayPhaseLabel.textContent = `NEXT CUE IN ${Math.ceil(untilCue)} MS`;
+      }
+    } else {
+      relayPhaseLabel.textContent = "WINDOW 0–220 MS";
+    }
+    relayMarker.style.setProperty("--phase-percent", `${Math.max(0, Math.min(100, phasePercent))}%`);
     if (now >= relay.feedbackUntil) {
       relay.feedback = countingIn ? "Listen for the master beat. Unit 01 leads." : relay.running ? `Sync unit ${String(relay.progress + 1).padStart(2, "0")} on its beat.` : "Start the master beat, then sync units 01–04 in order.";
     }
@@ -253,7 +276,7 @@
       const unit = geysers[index];
       if (!unit) return;
       const target = relay.running && index === relay.progress;
-      const cue = target && beat === relay.nextBeat && phase < relay.windowMs;
+      const cue = target && beat === relay.nextBeat && phase <= relay.windowMs;
       panel.dataset.relayTarget = String(target);
       panel.dataset.relayCue = String(cue);
       panel.dataset.relaySynced = String(unit.relaySynced);
