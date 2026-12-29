@@ -203,6 +203,8 @@
 
   function selectLevel(level) {
     selectedLevel = level === 2 ? 2 : 1;
+    delete overlay.dataset.outcome;
+    document.getElementById("overlay-title").innerHTML = "Geyser<br><em>Chronograph</em>";
     relay.windowMs = getLevelRules().syncWindowMs;
     relayPanel.style.setProperty("--sync-window-ratio", `${relay.windowMs / relay.beatMs * 100}%`);
     relayPanel.querySelector(".master-timing-track").setAttribute("aria-label", `Beat phase track. The highlighted beginning is the ${relay.windowMs} millisecond synchronization window.`);
@@ -724,6 +726,7 @@
 
   function startGame() {
     const rules = getLevelRules();
+    delete overlay.dataset.outcome;
     elapsed = 0;
     score = 0;
     lives = 3;
@@ -778,10 +781,18 @@
       localStorage.setItem("geyserChronographBest", String(best));
       bestElement.textContent = formatScore(best);
     }
-    document.getElementById("overlay-eyebrow").textContent = won ? "EXPEDITION COMPLETE" : "FIELD STUDY ENDED";
-    document.getElementById("overlay-title").innerHTML = won ? "Time<br><em>well spent.</em>" : "The earth<br><em>keeps time.</em>";
-    document.getElementById("overlay-copy").innerHTML = `${won ? "You mastered the springs." : "The springs claimed this round."}<br>Score: <b>${formatScore(score)}</b>${newBest ? " · NEW BEST!" : ""}`;
-    startButton.innerHTML = 'PLAY AGAIN <span aria-hidden="true">↗</span>';
+    overlay.dataset.outcome = won ? "won" : "lost";
+    document.getElementById("overlay-eyebrow").textContent = won
+      ? "VICTORY · BASIN SURVIVED"
+      : "DEFEAT · ALL LIVES LOST";
+    document.getElementById("overlay-title").innerHTML = won
+      ? "You held<br><em>the basin.</em>"
+      : "The pressure<br><em>won this round.</em>";
+    document.getElementById("overlay-copy").innerHTML = `${won
+      ? "You survived the full 60-second expedition."
+      : "The springs took your last life. Reset your timing and try again."
+    }<br>Score: <b>${formatScore(score)}</b>${newBest ? " · NEW BEST!" : ""}`;
+    startButton.innerHTML = `RESTART LEVEL 0${selectedLevel} <span aria-hidden="true">↗</span>`;
     levelSelector.hidden = false;
     overlay.classList.remove("hidden");
   }
