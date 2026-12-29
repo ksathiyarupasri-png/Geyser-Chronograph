@@ -45,6 +45,12 @@
     return elapsed % (THERMAL_PHASE_SECONDS * 2) < THERMAL_PHASE_SECONDS;
   }
 
+  function getThermalIntensity() {
+    const cycleElapsed = elapsed % (THERMAL_PHASE_SECONDS * 2);
+    const phaseElapsed = cycleElapsed % THERMAL_PHASE_SECONDS;
+    return cycleElapsed < THERMAL_PHASE_SECONDS ? phaseElapsed / THERMAL_PHASE_SECONDS : 1 - phaseElapsed / THERMAL_PHASE_SECONDS;
+  }
+
   function formatScore(value) {
     return String(value).padStart(4, "0");
   }
@@ -672,22 +678,27 @@
     ctx.bezierCurveTo(749, 460, 839, 413, 980, 435);
     ctx.stroke();
 
+    const expansion = isExpansionPhase();
+    const thermalIntensity = getThermalIntensity();
     for (const ventX of [250, 515, 875]) {
-      const drift = Math.sin(clock * .8 + ventX) * 4;
+      const drift = Math.sin(clock * .8 + ventX) * (2 + thermalIntensity * 7);
+      const rise = 12 + thermalIntensity * 30;
       ctx.fillStyle = "rgba(73, 99, 78, .7)";
       ctx.beginPath();
       ctx.ellipse(ventX, 435, 23, 7, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "rgba(241, 245, 225, .52)";
-      ctx.lineWidth = 5;
+      ctx.strokeStyle = expansion
+        ? `rgba(255, 232, 198, ${.18 + thermalIntensity * .38})`
+        : `rgba(194, 235, 239, ${.14 + thermalIntensity * .34})`;
+      ctx.lineWidth = 2 + thermalIntensity * 4;
       ctx.beginPath();
       ctx.moveTo(ventX, 430);
-      ctx.bezierCurveTo(ventX - 10 + drift, 414, ventX + 13 - drift, 400, ventX + drift, 384);
+      ctx.bezierCurveTo(ventX - 10 + drift, 430 - rise * .35, ventX + 13 - drift, 430 - rise * .7, ventX + drift, 430 - rise);
       ctx.stroke();
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 1.5 + thermalIntensity * 2;
       ctx.beginPath();
       ctx.moveTo(ventX + 7, 430);
-      ctx.bezierCurveTo(ventX + 16 - drift, 417, ventX - 8 + drift, 405, ventX + 4, 391);
+      ctx.bezierCurveTo(ventX + 16 - drift, 430 - rise * .28, ventX - 8 + drift, 430 - rise * .58, ventX + 4, 430 - rise * .82);
       ctx.stroke();
     }
 
@@ -755,22 +766,62 @@
   }
 
   function drawGeysers() {
+    const expansion = isExpansionPhase();
+    const thermalIntensity = getThermalIntensity();
     for (const geyser of geysers) {
       const active = geyser.mode === "active";
       const warning = geyser.mode === "warning";
       const pulse = .5 + Math.sin(clock * 8 + geyser.x) * .5;
-      ctx.fillStyle = active ? "rgba(124, 224, 221, .65)" : warning ? `rgba(246, 192, 106, ${.25 + pulse * .32})` : "rgba(114, 163, 147, .2)";
+      ctx.fillStyle = active
+        ? expansion ? "rgba(242, 204, 157, .72)" : "rgba(124, 224, 221, .65)"
+        : warning
+          ? expansion ? `rgba(246, 192, 106, ${.25 + pulse * .32})` : `rgba(122, 214, 218, ${.25 + pulse * .3})`
+          : expansion ? "rgba(196, 156, 116, .28)" : "rgba(114, 163, 147, .2)";
       ctx.beginPath();
       ctx.ellipse(geyser.x, FLOOR + 1, active ? 36 : 24, 6, 0, 0, Math.PI * 2);
       ctx.fill();
 
+      if (!active) {
+        const wispHeight = 12 + thermalIntensity * 31;
+        const wispDrift = Math.sin(clock * 1.6 + geyser.x) * (2 + thermalIntensity * 5);
+        ctx.strokeStyle = expansion
+          ? `rgba(255, 228, 190, ${.16 + thermalIntensity * .32})`
+          : `rgba(182, 232, 237, ${.13 + thermalIntensity * .3})`;
+        ctx.lineWidth = .8 + thermalIntensity * 1.8;
+        ctx.beginPath();
+        ctx.moveTo(geyser.x - 3, FLOOR - 5);
+        ctx.bezierCurveTo(
+          geyser.x - 10 + wispDrift,
+          FLOOR - wispHeight * .35,
+          geyser.x + 8 - wispDrift,
+          FLOOR - wispHeight * .68,
+          geyser.x + wispDrift,
+          FLOOR - wispHeight
+        );
+        ctx.stroke();
+        ctx.lineWidth = .7 + thermalIntensity * 1.2;
+        ctx.beginPath();
+        ctx.moveTo(geyser.x + 4, FLOOR - 5);
+        ctx.bezierCurveTo(
+          geyser.x + 12 - wispDrift,
+          FLOOR - wispHeight * .3,
+          geyser.x - 6 + wispDrift,
+          FLOOR - wispHeight * .58,
+          geyser.x + 5,
+          FLOOR - wispHeight * .82
+        );
+        ctx.stroke();
+      }
+
       if (warning) {
-        ctx.strokeStyle = `rgba(245, 204, 121, ${.25 + pulse * .55})`;
+        ctx.strokeStyle = expansion
+          ? `rgba(245, 204, 121, ${.25 + pulse * .55})`
+          : `rgba(145, 226, 225, ${.25 + pulse * .5})`;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.ellipse(geyser.x, FLOOR - 2, 18 + pulse * 8, 4 + pulse * 2, 0, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = "#e9c87a";
+        ctx.fillStyle = expansion ? "#e9c87a" : "#a8ddda";
         ctx.font = "9px DM Mono, monospace";
         ctx.textAlign = "center";
         ctx.fillText("!", geyser.x, FLOOR - 19 - pulse * 3);
@@ -778,19 +829,20 @@
 
       if (active && geyser.height > 0) {
         const top = FLOOR - geyser.height;
+        const plumeWidth = 18 + thermalIntensity * 10;
         const jet = ctx.createLinearGradient(geyser.x - 25, top, geyser.x + 25, FLOOR);
-        jet.addColorStop(0, "rgba(133, 225, 222, .12)");
-        jet.addColorStop(.5, "rgba(132, 228, 223, .62)");
-        jet.addColorStop(1, "rgba(130, 212, 204, .2)");
+        jet.addColorStop(0, expansion ? "rgba(255, 231, 195, .18)" : "rgba(133, 225, 222, .12)");
+        jet.addColorStop(.5, expansion ? "rgba(239, 209, 171, .68)" : "rgba(132, 228, 223, .62)");
+        jet.addColorStop(1, expansion ? "rgba(226, 170, 125, .32)" : "rgba(130, 212, 204, .2)");
         ctx.fillStyle = jet;
         ctx.beginPath();
-        ctx.moveTo(geyser.x - 8, FLOOR);
-        ctx.bezierCurveTo(geyser.x - 36, FLOOR - geyser.height * .45, geyser.x - 10, top + 20, geyser.x + Math.sin(clock * 5 + geyser.x) * 5, top);
-        ctx.bezierCurveTo(geyser.x + 31, top + geyser.height * .38, geyser.x + 23, FLOOR - geyser.height * .25, geyser.x + 8, FLOOR);
+        ctx.moveTo(geyser.x - plumeWidth * .4, FLOOR);
+        ctx.bezierCurveTo(geyser.x - plumeWidth * 1.5, FLOOR - geyser.height * .45, geyser.x - plumeWidth * .45, top + 20, geyser.x + Math.sin(clock * 5 + geyser.x) * 5, top);
+        ctx.bezierCurveTo(geyser.x + plumeWidth * 1.3, top + geyser.height * .38, geyser.x + plumeWidth, FLOOR - geyser.height * .25, geyser.x + plumeWidth * .4, FLOOR);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = "rgba(204, 251, 237, .65)";
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = expansion ? "rgba(255, 244, 221, .78)" : "rgba(204, 251, 237, .65)";
+        ctx.lineWidth = 1.5 + thermalIntensity;
         ctx.beginPath();
         ctx.moveTo(geyser.x - 5, FLOOR - 5);
         ctx.quadraticCurveTo(geyser.x - 17, FLOOR - geyser.height * .53, geyser.x + 1, top + 13);
