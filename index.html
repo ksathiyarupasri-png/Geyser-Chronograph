@@ -73,6 +73,23 @@
           </div>
           <p>Each unit keeps its own time and split.</p>
         </div>
+        <section class="thermal-cycle" data-thermal-phase="expansion" aria-label="Geothermal basin temperature cycle">
+          <div class="thermal-copy">
+            <span>GEOTHERMAL CYCLE</span>
+            <strong data-thermal-state>EXPANSION</strong>
+            <small data-thermal-note>Pressure rising · vents quicken</small>
+          </div>
+          <div class="thermal-meter-wrap">
+            <div class="thermal-meter" role="progressbar" aria-label="Current thermal phase progress" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0">
+              <span data-thermal-fill></span>
+            </div>
+            <div class="thermal-meter-labels"><span>PHASE START</span><span data-thermal-countdown>SHIFT IN 10.0S</span></div>
+          </div>
+          <div class="thermal-reading">
+            <span>BASIN TEMP</span>
+            <strong data-basin-temperature>82°C</strong>
+          </div>
+        </section>
         <div class="master-relay" data-relay-panel>
           <div class="master-relay-heading">
             <span class="master-beat-lamp" data-master-lamp aria-hidden="true"></span>

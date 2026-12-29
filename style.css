@@ -122,6 +122,22 @@ kbd { display: inline-grid; min-width: 23px; height: 23px; place-items: center; 
 .deck-eyebrow { color: #e6c77e; font: 9px "DM Mono", monospace; letter-spacing: .16em; }
 .deck-heading h2 { margin: 5px 0 0; color: #e6eeDF; font: 500 21px "Space Grotesk", sans-serif; letter-spacing: -.025em; }
 .deck-heading p { margin: 0 0 2px; color: #7f9997; font: 10px "DM Mono", monospace; }
+.thermal-cycle { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(180px, 1.5fr) auto; align-items: center; gap: 18px; margin-bottom: 10px; padding: 11px 14px; border: 1px solid rgba(205, 157, 111, .24); border-radius: 9px; background: linear-gradient(100deg, rgba(52, 48, 39, .87), rgba(20, 42, 43, .95)); transition: border-color .4s, background .4s; }
+.thermal-cycle[data-thermal-phase="contraction"] { border-color: rgba(111, 190, 197, .28); background: linear-gradient(100deg, rgba(26, 53, 56, .94), rgba(13, 35, 42, .97)); }
+.thermal-copy { display: grid; gap: 4px; }
+.thermal-copy > span, .thermal-reading > span { color: #829994; font: 8px "DM Mono", monospace; letter-spacing: .14em; }
+.thermal-copy strong { color: #edbe84; font: 600 12px "DM Mono", monospace; letter-spacing: .1em; }
+.thermal-cycle[data-thermal-phase="contraction"] .thermal-copy strong { color: #8ed4d3; }
+.thermal-copy small { color: #a4aaa0; font: 8px "DM Mono", monospace; }
+.thermal-meter-wrap { display: grid; gap: 6px; }
+.thermal-meter { height: 7px; overflow: hidden; border-radius: 5px; background: rgba(211, 221, 193, .13); }
+.thermal-meter > span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #d89e67, #efcf83); box-shadow: 0 0 8px rgba(239, 207, 131, .35); transition: width .12s linear; }
+.thermal-cycle[data-thermal-phase="contraction"] .thermal-meter > span { background: linear-gradient(90deg, #529ca0, #9bddd0); box-shadow: 0 0 8px rgba(115, 213, 207, .32); }
+.thermal-meter-labels { display: flex; justify-content: space-between; gap: 8px; color: #718985; font: 7px "DM Mono", monospace; letter-spacing: .08em; }
+.thermal-meter-labels span:last-child { color: #a1b3a5; }
+.thermal-reading { display: grid; justify-items: end; gap: 4px; min-width: 62px; }
+.thermal-reading strong { color: #f0dfb0; font: 500 17px "Space Grotesk", sans-serif; }
+.thermal-cycle[data-thermal-phase="contraction"] .thermal-reading strong { color: #9cdbd3; }
 .master-relay { display: grid; grid-template-columns: 1fr 1.2fr 1.5fr auto; align-items: center; gap: 16px; margin-bottom: 10px; padding: 12px 14px; border: 1px solid rgba(115, 213, 207, .22); border-radius: 10px; background: linear-gradient(100deg, rgba(20, 54, 59, .95), rgba(11, 33, 40, .97)); }
 .master-relay-heading { display: flex; align-items: center; gap: 11px; }
 .master-beat-lamp { width: 13px; height: 13px; flex: 0 0 13px; border: 2px solid #6c8985; border-radius: 50%; background: #294548; box-shadow: 0 0 0 4px rgba(115, 213, 207, .06); }
@@ -207,6 +223,9 @@ kbd { display: inline-grid; min-width: 23px; height: 23px; place-items: center; 
   .chronograph-deck { margin-top: 17px; }
   .deck-heading h2 { font-size: 19px; }
   .deck-heading p { max-width: 140px; text-align: right; font-size: 8px; line-height: 1.5; }
+  .thermal-cycle { grid-template-columns: 1fr auto; gap: 9px 12px; padding: 10px; }
+  .thermal-meter-wrap { grid-column: 1 / -1; grid-row: 2; }
+  .thermal-reading { grid-column: 2; grid-row: 1; }
   .master-relay { grid-template-columns: 1fr auto; gap: 10px; }
   .master-beat-readout { grid-column: 1; grid-row: 2; }
   .master-relay > p { grid-column: 1 / -1; grid-row: 3; }

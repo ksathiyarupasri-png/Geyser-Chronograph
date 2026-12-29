@@ -16,6 +16,7 @@
   const H = 600;
   const FLOOR = 506;
   const ROUND_LENGTH = 60;
+  const THERMAL_PHASE_SECONDS = 10;
   const vents = [180, 388, 590, 790];
   const unitKeys = new Map([
     ["Digit1", 0], ["Numpad1", 0],
@@ -40,6 +41,10 @@
   bestElement.textContent = formatScore(best);
 
   const random = (min, max) => min + Math.random() * (max - min);
+  function isExpansionPhase() {
+    return elapsed % (THERMAL_PHASE_SECONDS * 2) < THERMAL_PHASE_SECONDS;
+  }
+
   function formatScore(value) {
     return String(value).padStart(4, "0");
   }
@@ -69,6 +74,13 @@
   const relayMarker = document.querySelector("[data-master-marker]");
   const relayPhaseLabel = document.querySelector("[data-phase-label]");
   const relayFeedback = document.querySelector("[data-relay-feedback]");
+  const thermalPanel = document.querySelector("[data-thermal-phase]");
+  const thermalState = document.querySelector("[data-thermal-state]");
+  const thermalNote = document.querySelector("[data-thermal-note]");
+  const thermalFill = document.querySelector("[data-thermal-fill]");
+  const thermalMeter = document.querySelector(".thermal-meter");
+  const thermalCountdown = document.querySelector("[data-thermal-countdown]");
+  const basinTemperature = document.querySelector("[data-basin-temperature]");
   const relay = {
     running: false,
     startAt: 0,
@@ -284,6 +296,22 @@
       panel.querySelector('[data-unit-action="sync"]').disabled = !relay.running;
     });
   }
+
+  function renderThermalCycle() {
+    const cycleElapsed = elapsed % (THERMAL_PHASE_SECONDS * 2);
+    const expanding = cycleElapsed < THERMAL_PHASE_SECONDS;
+    const phaseElapsed = cycleElapsed % THERMAL_PHASE_SECONDS;
+    const progress = phaseElapsed / THERMAL_PHASE_SECONDS;
+    const temperature = expanding ? 82 + progress * 34 : 116 - progress * 34;
+
+    thermalPanel.dataset.thermalPhase = expanding ? "expansion" : "contraction";
+    thermalState.textContent = expanding ? "EXPANSION" : "CONTRACTION";
+    thermalNote.textContent = expanding ? "Pressure rising · vents quicken" : "Pressure easing · seals hold longer";
+    thermalFill.style.width = `${progress * 100}%`;
+    thermalMeter.setAttribute("aria-valuenow", phaseElapsed.toFixed(1));
+    thermalCountdown.textContent = `SHIFT IN ${(THERMAL_PHASE_SECONDS - phaseElapsed).toFixed(1)}S`;
+    basinTemperature.textContent = `${Math.round(temperature)}°C`;
+  }
   function resizeCanvas() {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = W * ratio;
@@ -383,6 +411,7 @@
   }
 
   function updateGeysers(dt) {
+    const expanding = isExpansionPhase();
     for (const geyser of geysers) {
       if (geyser.stabilized) {
         if (elapsed < geyser.safeUntil) {
@@ -396,7 +425,7 @@
       }
 
       if (geyser.mode === "idle") {
-        geyser.cooldown -= dt;
+        geyser.cooldown -= dt * (expanding ? 1.28 : .76);
         if (geyser.cooldown <= 0) startEruption(geyser);
       } else {
         geyser.phase += dt;
@@ -406,7 +435,8 @@
           spawnBurst(geyser.x, FLOOR - 12, "#71d9d2", 16);
         } else if (geyser.mode === "active") {
           const progress = geyser.phase / geyser.duration;
-          geyser.height = Math.sin(Math.min(1, progress) * Math.PI) * (190 + (ROUND_LENGTH - elapsed) * .9);
+          const pressure = expanding ? 1.15 : .82;
+          geyser.height = Math.sin(Math.min(1, progress) * Math.PI) * (190 + (ROUND_LENGTH - elapsed) * .9) * pressure;
           if (progress >= 1) {
             geyser.mode = "cooldown";
             geyser.phase = 0;
@@ -430,7 +460,7 @@
     if (state !== "playing" || !geyser || geyser.stabilized) return;
 
     geyser.stabilized = true;
-    geyser.safeUntil = elapsed + 5;
+    geyser.safeUntil = elapsed + (isExpansionPhase() ? 4.5 : 6);
     geyser.mode = "idle";
     geyser.phase = 0;
     geyser.height = 0;
@@ -666,6 +696,9 @@
     ctx.ellipse(87, 461, 47, 10, -.08, 0, Math.PI * 2);
     ctx.ellipse(914, 460, 59, 12, .06, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.fillStyle = isExpansionPhase() ? "rgba(227, 144, 86, .055)" : "rgba(92, 178, 202, .06)";
+    ctx.fillRect(0, 0, W, FLOOR);
   }
 
   function drawGround() {
@@ -929,6 +962,7 @@
     if (state !== "playing") updateEffects(dt);
     renderChronographs();
     renderRelay(performance.now());
+    renderThermalCycle();
     draw();
     requestAnimationFrame(frame);
   }
@@ -939,8 +973,8 @@
         controlChronograph(Number(panel.dataset.unitPanel), button.dataset.unitAction);
       });
     });
-    relayToggle.addEventListener("click", toggleRelay);
   });
+  relayToggle.addEventListener("click", toggleRelay);
 
   startButton.addEventListener("click", () => {
     if (state === "paused") togglePause();
