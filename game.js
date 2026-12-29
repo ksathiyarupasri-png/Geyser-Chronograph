@@ -16,6 +16,15 @@
   const H = 600;
   const FLOOR = 506;
   const ROUND_LENGTH = 60;
+  const LEVEL_ONE = Object.freeze({
+    geyserInterval: 10,
+    geyserIntervalStep: 2,
+    warning: 1.55,
+    duration: 2.8,
+    initialCooldown: 7,
+    initialCooldownStep: 2,
+    plumeHeight: 125
+  });
   const VENT_MACHINE_OFFSET_X = 39;
   const VENT_MACHINE_HIT_RADIUS_X = 23;
   const THERMAL_PHASE_SECONDS = 10;
@@ -61,9 +70,9 @@
   const geysers = vents.map((x, i) => ({
     x,
     phase: random(0, 3.8),
-    interval: 3.3 + i * .27,
-    warning: .85,
-    duration: 1.8,
+    interval: LEVEL_ONE.geyserInterval + i * LEVEL_ONE.geyserIntervalStep,
+    warning: LEVEL_ONE.warning,
+    duration: LEVEL_ONE.duration,
     height: 0,
     mode: "idle",
     cooldown: random(.1, 2.2),
@@ -93,6 +102,17 @@
   const thermalMeter = document.querySelector(".thermal-meter");
   const thermalCountdown = document.querySelector("[data-thermal-countdown]");
   const basinTemperature = document.querySelector("[data-basin-temperature]");
+  const levelGuide = document.querySelector("[data-level-guide]");
+  const guideStepLabel = document.querySelector("[data-guide-step]");
+  const guideMessage = document.querySelector("[data-guide-message]");
+  const guideProgress = document.querySelector("[data-guide-progress]");
+  const guide = {
+    reachedFirstVent: false,
+    firstVentOperated: false,
+    firstTimerStarted: false,
+    relayStarted: false,
+    relayCompleted: false
+  };
   const relay = {
     running: false,
     startAt: 0,
@@ -120,6 +140,34 @@
 
   function getLapElapsed(unit, now) {
     return unit.lapElapsedMs + (unit.lapRunning ? now - unit.lapStartedAt : 0);
+  }
+
+  function renderLevelGuide() {
+    const step = !guide.reachedFirstVent ? 0
+      : !guide.firstVentOperated ? 1
+        : !guide.firstTimerStarted ? 2
+          : !guide.relayStarted ? 3
+            : !guide.relayCompleted ? 4
+              : 5;
+    const instructions = [
+      "Move to vent 01 with the arrow keys or A/D. This basin is calm; take your time.",
+      "At vent 01, press E, key 1, OPERATE, or click its numbered console.",
+      "Start vent 01's lap timer below with START. Each unit keeps its own time.",
+      "Start the master relay below. Watch the cue and follow the unit order.",
+      "Sync units 01–04 on their beats. Aim for the highlighted 0–220 ms window.",
+      "LEVEL 01 COMPLETE · All four units matched the master beat. Explore the calm basin."
+    ];
+    levelGuide.dataset.complete = String(step === 5);
+    guideStepLabel.textContent = step === 5 ? "FIELD GUIDE COMPLETE" : `STEP ${step + 1} OF 5`;
+    guideMessage.textContent = instructions[step];
+    guideProgress.style.width = `${step / 5 * 100}%`;
+  }
+
+  function updateLevelGuide() {
+    if (!guide.reachedFirstVent && Math.abs(player.x - geysers[0].x) <= 82) {
+      guide.reachedFirstVent = true;
+      renderLevelGuide();
+    }
   }
 
   function renderChronographs() {
@@ -160,6 +208,10 @@
       } else {
         unit.lapStartedAt = now;
         unit.lapRunning = true;
+        if (index === 0) {
+          guide.firstTimerStarted = true;
+          renderLevelGuide();
+        }
       }
     } else if (action === "split" && unit.lapRunning) {
       unit.splitElapsedMs = unit.splitElapsedMs === null ? getLapElapsed(unit, now) : null;
@@ -224,6 +276,8 @@
 
     if (relay.running) {
       relay.startAt = now + relay.beatMs * 2;
+      guide.relayStarted = true;
+      renderLevelGuide();
       setRelayFeedback("Listen for the master beat. Unit 01 leads.", now);
     } else {
       setRelayFeedback("Relay stopped. Lap timers keep running.", now);
@@ -280,6 +334,10 @@
       relay.completed += 1;
       relay.progress = 0;
       verifyRelayAlignment();
+      if (relay.alignment === "matched") {
+        guide.relayCompleted = true;
+        renderLevelGuide();
+      }
       setRelayFeedback(relay.alignment === "matched"
         ? `All ${geysers.length} units match the master beat · bar ${relay.completed} verified.`
         : `Bar ${relay.completed} failed alignment check. Retry the relay.`, now);
@@ -376,7 +434,7 @@
 
     thermalPanel.dataset.thermalPhase = expanding ? "expansion" : "contraction";
     thermalState.textContent = expanding ? "EXPANSION" : "CONTRACTION";
-    thermalNote.textContent = expanding ? "Pressure rising · vents quicken" : "Pressure easing · seals hold longer";
+    thermalNote.textContent = expanding ? "Pressure rising · springs stay gentle" : "Pressure easing · basin settles";
     thermalFill.style.width = `${progress * 100}%`;
     thermalMeter.setAttribute("aria-valuenow", phaseElapsed.toFixed(1));
     thermalCountdown.textContent = `SHIFT IN ${(THERMAL_PHASE_SECONDS - phaseElapsed).toFixed(1)}S`;
@@ -408,11 +466,17 @@
     geysers.forEach((geyser, i) => {
       geyser.mode = "idle";
       geyser.phase = 0;
-      geyser.cooldown = .5 + i * .38;
+      geyser.cooldown = LEVEL_ONE.initialCooldown + i * LEVEL_ONE.initialCooldownStep;
       geyser.height = 0;
       geyser.stabilized = false;
       geyser.safeUntil = 0;
     });
+    guide.reachedFirstVent = false;
+    guide.firstVentOperated = false;
+    guide.firstTimerStarted = false;
+    guide.relayStarted = false;
+    guide.relayCompleted = false;
+    renderLevelGuide();
     updateHud();
     overlay.classList.add("hidden");
     state = "playing";
@@ -495,7 +559,7 @@
       }
 
       if (geyser.mode === "idle") {
-        geyser.cooldown -= dt * (expanding ? 1.28 : .76);
+        geyser.cooldown -= dt * (expanding ? .9 : .72);
         if (geyser.cooldown <= 0) startEruption(geyser);
       } else {
         geyser.phase += dt;
@@ -505,8 +569,8 @@
           spawnBurst(geyser.x, FLOOR - 12, "#71d9d2", 16);
         } else if (geyser.mode === "active") {
           const progress = geyser.phase / geyser.duration;
-          const pressure = expanding ? 1.15 : .82;
-          geyser.height = Math.sin(Math.min(1, progress) * Math.PI) * (190 + (ROUND_LENGTH - elapsed) * .9) * pressure;
+          const pressure = expanding ? .9 : .78;
+          geyser.height = Math.sin(Math.min(1, progress) * Math.PI) * (LEVEL_ONE.plumeHeight + (ROUND_LENGTH - elapsed) * .1) * pressure;
           if (progress >= 1) {
             geyser.mode = "cooldown";
             geyser.phase = 0;
@@ -530,6 +594,10 @@
     if (state !== "playing" || !geyser || geyser.stabilized) return;
 
     geyser.stabilized = true;
+    if (geysers.indexOf(geyser) === 0) {
+      guide.firstVentOperated = true;
+      renderLevelGuide();
+    }
     geyser.safeUntil = elapsed + (isExpansionPhase() ? 4.5 : 6);
     geyser.mode = "idle";
     geyser.phase = 0;
@@ -661,6 +729,7 @@
     elapsed += dt;
     clock += dt;
     updatePlayer(dt);
+    updateLevelGuide();
     updateGeysers(dt);
     updateCollectibles(dt);
     updateEffects(dt);
@@ -1082,9 +1151,9 @@
     ctx.fillStyle = "rgba(224, 208, 155, .35)";
     ctx.font = "9px DM Mono, monospace";
     ctx.textAlign = "left";
-    ctx.fillText("OBSERVATION DECK // 2,357 M", 22, 93);
+    ctx.fillText("LEVEL 01 // QUIET BASIN", 22, 93);
     ctx.textAlign = "right";
-    ctx.fillText("SPRING ACTIVITY: " + (geysers.filter(g => g.mode === "active").length ? "HIGH" : "MONITORING"), W - 22, 93);
+    ctx.fillText("SPRINGS: " + (geysers.filter(g => g.mode === "active").length ? "GENTLE" : "RESTING"), W - 22, 93);
     ctx.textAlign = "left";
   }
 
@@ -1126,10 +1195,10 @@
   startButton.addEventListener("click", () => {
     if (state === "paused") togglePause();
     else {
-      document.getElementById("overlay-eyebrow").textContent = "YELLOWSTONE · GEOTHERMAL FIELD";
+      document.getElementById("overlay-eyebrow").textContent = "LEVEL 01 · QUIET GEOTHERMAL BASIN";
       document.getElementById("overlay-title").innerHTML = "Geyser<br><em>Chronograph</em>";
-      document.getElementById("overlay-copy").innerHTML = "Collect sparks and avoid eruptions.<br>Operate with E nearby, keys 1–4, or click a console.";
-      startButton.innerHTML = 'PLAY <span aria-hidden="true">↗</span>';
+      document.getElementById("overlay-copy").innerHTML = "A gentle guided field study.<br>Follow the field guide to learn the basin controls.";
+      startButton.innerHTML = 'BEGIN LEVEL 01 <span aria-hidden="true">↗</span>';
       startGame();
     }
   });
@@ -1183,6 +1252,7 @@
   });
 
   window.addEventListener("resize", resizeCanvas);
+  renderLevelGuide();
   resizeCanvas();
   requestAnimationFrame(frame);
 })();

@@ -117,6 +117,15 @@ kbd { display: inline-grid; min-width: 23px; height: 23px; place-items: center; 
 
 .mobile-controls { display: none; }
 
+.level-guide { margin-top: 12px; padding: 13px 16px 12px; border: 1px solid rgba(115, 213, 207, .23); border-radius: 9px; background: linear-gradient(100deg, rgba(17, 48, 52, .9), rgba(11, 34, 41, .96)); }
+.level-guide-heading { display: flex; justify-content: space-between; gap: 12px; color: #8bcac1; font: 8px "DM Mono", monospace; letter-spacing: .13em; }
+.level-guide-heading strong { color: #e6d69d; font-weight: 400; text-align: right; }
+.level-guide p { min-height: 18px; margin: 8px 0 9px; color: #d3e2d6; font-size: 12px; line-height: 1.5; }
+.level-guide-track { height: 3px; overflow: hidden; border-radius: 4px; background: rgba(192, 220, 199, .13); }
+.level-guide-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #70c4b8, #e4d18e); transition: width .35s ease; }
+.level-guide[data-complete="true"] { border-color: rgba(145, 224, 179, .38); }
+.level-guide[data-complete="true"] .level-guide-heading strong { color: #a9e3b4; }
+
 .chronograph-deck { margin-top: 21px; }
 .deck-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 11px; }
 .deck-eyebrow { color: #e6c77e; font: 9px "DM Mono", monospace; letter-spacing: .16em; }
@@ -245,6 +254,8 @@ kbd { display: inline-grid; min-width: 23px; height: 23px; place-items: center; 
   .mobile-controls [data-control="right"] { margin-right: auto; }
   .mobile-controls [data-control="jump"] { min-width: 64px; }
   .mobile-controls [data-control="operate"] { min-width: 64px; }
+  .level-guide { margin-top: 9px; padding: 11px 12px 10px; }
+  .level-guide p { font-size: 11px; }
   .chronograph-deck { margin-top: 17px; }
   .deck-heading h2 { font-size: 19px; }
   .deck-heading p { max-width: 140px; text-align: right; font-size: 8px; line-height: 1.5; }
