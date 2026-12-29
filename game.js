@@ -19,12 +19,6 @@
   const vents = [180, 388, 590, 790];
   const keys = new Set();
   const touch = { left: false, right: false, jump: false };
-  const stars = Array.from({ length: 95 }, (_, i) => ({
-    x: (i * 193 + 39) % W,
-    y: 82 + ((i * 79) % 310),
-    size: .7 + (i % 4) * .35,
-    phase: i * .72
-  }));
   const player = { x: 480, y: FLOOR - 42, vx: 0, vy: 0, w: 27, h: 39, grounded: true, invulnerable: 0, dashTime: 0, dashCooldown: 0, facing: 1 };
   let state = "ready";
   let elapsed = 0;
@@ -281,69 +275,172 @@
 
   function drawBackground() {
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, "#102e3a");
-    sky.addColorStop(.58, "#17434a");
-    sky.addColorStop(1, "#263e3a");
+    sky.addColorStop(0, "#9acbd0");
+    sky.addColorStop(.48, "#d4dfca");
+    sky.addColorStop(1, "#d6c99f");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, H);
 
-    const glow = ctx.createRadialGradient(690, 170, 15, 690, 170, 430);
-    glow.addColorStop(0, "rgba(227,198,124,.12)");
-    glow.addColorStop(1, "rgba(227,198,124,0)");
+    const glow = ctx.createRadialGradient(752, 142, 8, 752, 142, 250);
+    glow.addColorStop(0, "rgba(255,244,198,.7)");
+    glow.addColorStop(1, "rgba(255,244,198,0)");
     ctx.fillStyle = glow;
-    ctx.fillRect(0, 65, W, 430);
+    ctx.fillRect(490, 0, 460, 390);
 
-    for (const star of stars) {
-      const twinkle = .35 + Math.sin(clock * 1.5 + star.phase) * .2;
-      ctx.globalAlpha = twinkle;
-      ctx.fillStyle = "#d3d9b8";
-      ctx.fillRect(star.x, star.y, star.size, star.size);
-    }
-    ctx.globalAlpha = 1;
-
-    ctx.fillStyle = "#173b40";
+    ctx.fillStyle = "rgba(246, 249, 229, .48)";
     ctx.beginPath();
-    ctx.moveTo(0, 347);
-    ctx.lineTo(110, 231);
-    ctx.lineTo(195, 332);
-    ctx.lineTo(310, 210);
-    ctx.lineTo(434, 348);
-    ctx.lineTo(565, 238);
-    ctx.lineTo(711, 353);
-    ctx.lineTo(837, 220);
-    ctx.lineTo(960, 337);
+    ctx.ellipse(158 + Math.sin(clock * .12) * 7, 126, 62, 16, 0, 0, Math.PI * 2);
+    ctx.ellipse(207, 123, 38, 22, 0, 0, Math.PI * 2);
+    ctx.ellipse(260, 130, 54, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#a3bbb0";
+    ctx.beginPath();
+    ctx.moveTo(0, 341);
+    ctx.lineTo(112, 244);
+    ctx.lineTo(202, 322);
+    ctx.lineTo(331, 218);
+    ctx.lineTo(458, 328);
+    ctx.lineTo(590, 242);
+    ctx.lineTo(733, 330);
+    ctx.lineTo(855, 226);
+    ctx.lineTo(960, 308);
     ctx.lineTo(960, FLOOR);
     ctx.lineTo(0, FLOOR);
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = "rgba(173, 194, 161, .18)";
+    ctx.fillStyle = "rgba(226, 231, 205, .58)";
     ctx.beginPath();
-    ctx.moveTo(110, 231); ctx.lineTo(143, 270); ctx.lineTo(127, 258); ctx.lineTo(111, 270); ctx.lineTo(94, 249); ctx.closePath();
-    ctx.moveTo(310, 210); ctx.lineTo(352, 257); ctx.lineTo(330, 247); ctx.lineTo(306, 263); ctx.lineTo(282, 239); ctx.closePath();
-    ctx.moveTo(837, 220); ctx.lineTo(875, 259); ctx.lineTo(854, 249); ctx.lineTo(834, 265); ctx.lineTo(816, 242); ctx.closePath();
+    ctx.moveTo(112, 244); ctx.lineTo(145, 280); ctx.lineTo(125, 268); ctx.lineTo(107, 281); ctx.lineTo(94, 260); ctx.closePath();
+    ctx.moveTo(331, 218); ctx.lineTo(374, 263); ctx.lineTo(350, 254); ctx.lineTo(327, 270); ctx.lineTo(301, 245); ctx.closePath();
+    ctx.moveTo(855, 226); ctx.lineTo(887, 260); ctx.lineTo(867, 252); ctx.lineTo(847, 270); ctx.lineTo(832, 247); ctx.closePath();
     ctx.fill();
 
-    const mist = ctx.createLinearGradient(0, 345, 0, FLOOR);
-    mist.addColorStop(0, "rgba(120, 203, 190, 0)");
-    mist.addColorStop(1, "rgba(151, 213, 192, .12)");
-    ctx.fillStyle = mist;
-    ctx.fillRect(0, 345, W, FLOOR - 345);
+    ctx.fillStyle = "#758f78";
+    ctx.beginPath();
+    ctx.moveTo(0, 365);
+    ctx.lineTo(91, 314);
+    ctx.lineTo(181, 359);
+    ctx.lineTo(290, 298);
+    ctx.lineTo(394, 362);
+    ctx.lineTo(503, 309);
+    ctx.lineTo(625, 365);
+    ctx.lineTo(745, 303);
+    ctx.lineTo(855, 356);
+    ctx.lineTo(960, 314);
+    ctx.lineTo(960, FLOOR);
+    ctx.lineTo(0, FLOOR);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#607e6d";
+    ctx.beginPath();
+    ctx.moveTo(0, 410);
+    ctx.quadraticCurveTo(112, 365, 237, 402);
+    ctx.quadraticCurveTo(352, 437, 473, 397);
+    ctx.quadraticCurveTo(598, 361, 719, 406);
+    ctx.quadraticCurveTo(847, 445, 960, 391);
+    ctx.lineTo(960, FLOOR);
+    ctx.lineTo(0, FLOOR);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(103, 185, 179, .78)";
+    ctx.lineWidth = 19;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-20, 433);
+    ctx.bezierCurveTo(118, 405, 197, 465, 331, 445);
+    ctx.bezierCurveTo(449, 427, 512, 390, 627, 425);
+    ctx.bezierCurveTo(749, 463, 839, 416, 980, 438);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(205, 235, 213, .78)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-20, 430);
+    ctx.bezierCurveTo(118, 402, 197, 462, 331, 442);
+    ctx.bezierCurveTo(449, 424, 512, 387, 627, 422);
+    ctx.bezierCurveTo(749, 460, 839, 413, 980, 435);
+    ctx.stroke();
+
+    for (const ventX of [250, 515, 875]) {
+      const drift = Math.sin(clock * .8 + ventX) * 4;
+      ctx.fillStyle = "rgba(73, 99, 78, .7)";
+      ctx.beginPath();
+      ctx.ellipse(ventX, 435, 23, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(241, 245, 225, .52)";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(ventX, 430);
+      ctx.bezierCurveTo(ventX - 10 + drift, 414, ventX + 13 - drift, 400, ventX + drift, 384);
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(ventX + 7, 430);
+      ctx.bezierCurveTo(ventX + 16 - drift, 417, ventX - 8 + drift, 405, ventX + 4, 391);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = "rgba(240, 233, 202, .4)";
+    ctx.beginPath();
+    ctx.ellipse(87, 461, 47, 10, -.08, 0, Math.PI * 2);
+    ctx.ellipse(914, 460, 59, 12, .06, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   function drawGround() {
-    ctx.fillStyle = "#263b38";
+    ctx.fillStyle = "#454a3d";
     ctx.fillRect(0, FLOOR, W, H - FLOOR);
-    ctx.fillStyle = "#b5b28a";
-    ctx.fillRect(0, FLOOR, W, 3);
-    ctx.fillStyle = "rgba(213, 196, 139, .25)";
-    for (let i = 0; i < W; i += 29) {
-      const seed = (i * 17) % 13;
-      ctx.fillRect(i, FLOOR + 13 + seed, 3, 2);
-      ctx.fillRect(i + 12, FLOOR + 28 + (seed % 7), 2, 2);
+    ctx.fillStyle = "#899078";
+    ctx.fillRect(0, FLOOR, W, 4);
+    ctx.fillStyle = "#605e4c";
+    ctx.beginPath();
+    ctx.moveTo(0, 537);
+    ctx.quadraticCurveTo(197, 514, 376, 548);
+    ctx.quadraticCurveTo(568, 581, 737, 542);
+    ctx.quadraticCurveTo(844, 520, 960, 544);
+    ctx.lineTo(960, 600);
+    ctx.lineTo(0, 600);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(194, 182, 139, .5)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 539);
+    ctx.quadraticCurveTo(197, 516, 376, 550);
+    ctx.quadraticCurveTo(568, 583, 737, 544);
+    ctx.quadraticCurveTo(844, 522, 960, 546);
+    ctx.stroke();
+
+    for (let i = 0; i < 38; i++) {
+      const x = (i * 137 + 19) % W;
+      const y = FLOOR + 8 + ((i * 53) % 78);
+      const radius = 3 + (i % 4) * 1.5;
+      ctx.fillStyle = i % 3 === 0 ? "#777765" : i % 3 === 1 ? "#55594b" : "#8a866c";
+      ctx.beginPath();
+      ctx.ellipse(x, y, radius * 1.55, radius * .72, (i % 5) * .18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(224, 211, 166, .22)";
+      ctx.fillRect(x - radius * .45, y - radius * .25, radius * .7, 1.5);
     }
-    ctx.fillStyle = "rgba(123, 194, 178, .12)";
-    ctx.fillRect(0, FLOOR - 16, W, 16);
+
+    for (const x of [180, 388, 590, 790]) {
+      ctx.fillStyle = "#555748";
+      ctx.beginPath();
+      ctx.ellipse(x, FLOOR + 1, 33, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#8b8064";
+      for (let i = 0; i < 7; i++) {
+        const angle = (i / 7) * Math.PI * 2;
+        const rockX = x + Math.cos(angle) * 27;
+        const rockY = FLOOR + Math.sin(angle) * 5;
+        ctx.beginPath();
+        ctx.ellipse(rockX, rockY, 5, 3, angle, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   }
 
   function drawGeysers() {
