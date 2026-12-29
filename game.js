@@ -485,6 +485,7 @@
 
   function renderChronographs() {
     const now = performance.now();
+    const gameOver = state === "over";
     unitPanels.forEach((panel, index) => {
       const unit = geysers[index];
       if (!unit) return;
@@ -500,14 +501,19 @@
       panel.querySelector("[data-unit-time]").textContent = formatLapTime(elapsedMs);
       panel.querySelector("[data-unit-split]").textContent = splitActive ? formatLapTime(unit.splitElapsedMs) : "--:--.--";
       panel.querySelector("[data-unit-status]").textContent = unit.lapRunning ? "RUNNING" : "STOPPED";
-      panel.querySelector('[data-unit-action="toggle"]').textContent = unit.lapRunning ? "STOP" : "START";
+      const toggleButton = panel.querySelector('[data-unit-action="toggle"]');
+      toggleButton.textContent = unit.lapRunning ? "STOP" : "START";
+      toggleButton.disabled = gameOver;
       const splitButton = panel.querySelector('[data-unit-action="split"]');
       splitButton.textContent = splitActive ? "REJOIN" : "SPLIT";
-      splitButton.disabled = !unit.lapRunning;
+      splitButton.disabled = gameOver || !unit.lapRunning;
+      panel.querySelector('[data-unit-action="reset"]').disabled = gameOver;
+      panel.querySelector('[data-unit-action="sync"]').disabled = gameOver || !relay.running;
     });
   }
 
   function controlChronograph(index, action) {
+    if (state === "over") return;
     const unit = geysers[index];
     if (!unit) return;
 
@@ -588,6 +594,7 @@
   }
 
   function toggleRelay() {
+    if (state === "over") return;
     const now = performance.now();
     relay.running = !relay.running;
     relay.attemptUntil = 0;
@@ -613,6 +620,7 @@
   }
 
   function trySyncUnit(index, now = performance.now()) {
+    if (state === "over") return;
     if (!relay.running) {
       showSyncAttempt(index, false, now);
       setRelayFeedback("Start the master beat before syncing units.", now);
@@ -701,6 +709,7 @@
     const attemptActive = now < relay.attemptUntil;
     relayPanel.dataset.syncResult = attemptActive ? relay.attemptResult : "none";
     relayToggle.textContent = relay.running ? "STOP RELAY" : "START RELAY";
+    relayToggle.disabled = state === "over";
 
     let beat = -1;
     let phase = 0;
@@ -777,7 +786,7 @@
       button.dataset.lane = laneIndex === 0 ? "west" : "east";
       button.dataset.syncLocked = String(locked);
       button.textContent = `${laneIndex === 0 ? "WEST" : "EAST"} · ${String(targetIndex + 1).padStart(2, "0")}${locked ? " · LOCKED" : ""}`;
-      button.disabled = selectedLevel !== 2 || !relay.running || locked;
+      button.disabled = selectedLevel !== 2 || !relay.running || locked || state === "over";
     });
 
     unitPanels.forEach((panel, index) => {
@@ -790,7 +799,7 @@
       panel.dataset.relaySynced = String(unit.relaySynced);
       panel.dataset.syncResult = attemptActive && relay.attemptUnitIndex === index ? relay.attemptResult : "none";
       panel.querySelector("[data-relay-status]").textContent = !relay.running ? "STANDBY" : cue ? "SYNC NOW" : unit.relaySynced ? "SYNCED" : target ? countingIn ? "PREPARE" : "ON DECK" : "IN QUEUE";
-      panel.querySelector('[data-unit-action="sync"]').disabled = !relay.running;
+      panel.querySelector('[data-unit-action="sync"]').disabled = !relay.running || state === "over";
     });
     renderLevelGuide(now);
     renderHudStatus(now);
@@ -833,6 +842,7 @@
     particles = [];
     droplets = [];
     pressureWaves = [];
+    shake = 0;
     player.x = 480;
     player.y = FLOOR - player.h;
     player.vx = 0;
@@ -841,6 +851,7 @@
     player.invulnerable = 0;
     player.dashTime = 0;
     player.dashCooldown = 0;
+    player.facing = 1;
     geysers.forEach((geyser, i) => {
       geyser.mode = "idle";
       geyser.phase = 0;
@@ -851,12 +862,20 @@
       geyser.height = 0;
       geyser.stabilized = false;
       geyser.safeUntil = 0;
+      geyser.lapElapsedMs = 0;
+      geyser.lapStartedAt = 0;
+      geyser.lapRunning = false;
+      geyser.splitElapsedMs = null;
     });
     relay.running = false;
     relay.startAt = 0;
     relay.progress = 0;
     relay.nextBeat = 0;
     relay.completed = 0;
+    relay.attemptResult = "none";
+    relay.attemptUnitIndex = -1;
+    relay.attemptUntil = 0;
+    relay.feedbackUntil = 0;
     relay.syncedThisBeat.clear();
     resetRelayMarks();
     guide.reachedFirstVent = false;
@@ -864,16 +883,27 @@
     guide.firstTimerStarted = false;
     guide.relayStarted = false;
     guide.relayCompleted = false;
+    state = "playing";
     renderLevelGuide();
+    renderChronographs();
     updateHud();
+    renderRelay(performance.now());
     levelSelector.hidden = true;
     overlay.classList.add("hidden");
-    state = "playing";
   }
 
   function finishGame(won) {
     state = "over";
     playSound(won ? "win" : "loss");
+    const now = performance.now();
+    relay.running = false;
+    relay.attemptUntil = 0;
+    geysers.forEach(unit => {
+      if (unit.lapRunning) unit.lapElapsedMs = getLapElapsed(unit, now);
+      unit.lapRunning = false;
+    });
+    renderChronographs();
+    renderRelay(now);
     const newBest = score > best;
     if (newBest) {
       best = score;
