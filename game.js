@@ -142,25 +142,48 @@
     return unit.lapElapsedMs + (unit.lapRunning ? now - unit.lapStartedAt : 0);
   }
 
-  function renderLevelGuide() {
+  function renderLevelGuide(now = performance.now()) {
     const step = !guide.reachedFirstVent ? 0
       : !guide.firstVentOperated ? 1
         : !guide.firstTimerStarted ? 2
           : !guide.relayStarted ? 3
-            : !guide.relayCompleted ? 4
-              : 5;
+            : guide.relayCompleted ? 8
+              : 4 + relay.progress;
     const instructions = [
       "Move to vent 01 with the arrow keys or A/D. This basin is calm; take your time.",
       "At vent 01, press E, key 1, OPERATE, or click its numbered console.",
       "Start vent 01's lap timer below with START. Each unit keeps its own time.",
-      "Start the master relay below. Watch the cue and follow the unit order.",
-      "Sync units 01–04 on their beats. Aim for the highlighted 0–220 ms window.",
+      "Start the master relay below. It gives a two-beat count-in before unit 01 leads.",
       "LEVEL 01 COMPLETE · All four units matched the master beat. Explore the calm basin."
     ];
-    levelGuide.dataset.complete = String(step === 5);
-    guideStepLabel.textContent = step === 5 ? "FIELD GUIDE COMPLETE" : `STEP ${step + 1} OF 5`;
-    guideMessage.textContent = instructions[step];
-    guideProgress.style.width = `${step / 5 * 100}%`;
+    let message = step === 8 ? instructions[4] : instructions[Math.min(step, 3)];
+    if (step >= 4 && step < 8) {
+      const unitIndex = step - 4;
+      const unitNumber = String(unitIndex + 1).padStart(2, "0");
+      const beatNumber = unitIndex + 1;
+      if (!relay.running) {
+        message = `UNIT ${unitNumber} · BEAT ${beatNumber} OF 4 — Start the relay to continue. Each unit takes the next beat in sequence.`;
+      } else {
+        if (now < relay.startAt) {
+          message = `UNIT ${unitNumber} · BEAT ${beatNumber} OF 4 — Listen through the count-in. Unit 01 leads, then each unit follows one beat later.`;
+        } else {
+          const elapsedMs = now - relay.startAt;
+          const beat = Math.floor(elapsedMs / relay.beatMs);
+          const phase = elapsedMs % relay.beatMs;
+          if (beat === relay.nextBeat && phase <= relay.windowMs) {
+            message = `UNIT ${unitNumber} · BEAT ${beatNumber} OF 4 — CUE NOW. Press this unit's SYNC button inside the green 0–220 ms window.`;
+          } else if (beat === relay.nextBeat && phase > relay.windowMs) {
+            message = `UNIT ${unitNumber} · BEAT ${beatNumber} OF 4 — Window closed. Wait for its next green cue; do not jump ahead.`;
+          } else {
+            message = `UNIT ${unitNumber} · BEAT ${beatNumber} OF 4 — Wait for its green cue. Units sync one beat apart, in order.`;
+          }
+        }
+      }
+    }
+    levelGuide.dataset.complete = String(step === 8);
+    guideStepLabel.textContent = step === 8 ? "FIELD GUIDE COMPLETE" : `STEP ${step + 1} OF 8`;
+    if (guideMessage.textContent !== message) guideMessage.textContent = message;
+    guideProgress.style.width = `${step / 8 * 100}%`;
   }
 
   function updateLevelGuide() {
@@ -423,6 +446,7 @@
       panel.querySelector("[data-relay-status]").textContent = !relay.running ? "STANDBY" : cue ? "SYNC NOW" : unit.relaySynced ? "SYNCED" : target ? countingIn ? "PREPARE" : "ON DECK" : "IN QUEUE";
       panel.querySelector('[data-unit-action="sync"]').disabled = !relay.running;
     });
+    renderLevelGuide(now);
   }
 
   function renderThermalCycle() {
