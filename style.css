@@ -148,6 +148,10 @@ kbd { display: inline-grid; min-width: 23px; height: 23px; place-items: center; 
 .master-relay-name strong { color: #e8e8d7; font: 10px "DM Mono", monospace; letter-spacing: .08em; }
 .master-beat-readout { display: grid; gap: 7px; }
 .master-beat-readout > span { color: #d7d9bb; font: 9px "DM Mono", monospace; letter-spacing: .08em; }
+.relay-alignment { display: flex; justify-content: space-between; gap: 8px; color: #77918d; font: 7px "DM Mono", monospace; letter-spacing: .08em; }
+.relay-alignment strong { color: #a5d8cf; font-weight: 400; text-align: right; }
+.master-relay[data-alignment="matched"] .relay-alignment strong { color: #a9e3b4; }
+.master-relay[data-alignment="mismatch"] .relay-alignment strong { color: #f0a08d; }
 .master-beat-pips { display: flex; gap: 5px; }
 .master-beat-pips span { display: grid; width: 23px; height: 18px; place-items: center; border: 1px solid rgba(174, 211, 191, .18); border-radius: 4px; color: #76908b; font: 8px "DM Mono", monospace; }
 .master-beat-pips span[data-current="true"] { border-color: #7ed8cb; color: #102924; background: #91e0ce; }

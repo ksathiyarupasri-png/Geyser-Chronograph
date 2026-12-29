@@ -73,7 +73,9 @@
     lapStartedAt: 0,
     lapRunning: false,
     splitElapsedMs: null,
-    relaySynced: false
+    relaySynced: false,
+    relaySyncBeat: null,
+    relaySyncPhaseMs: null
   }));
   const unitPanels = [...document.querySelectorAll("[data-unit-panel]")];
   const relayPanel = document.querySelector("[data-relay-panel]");
@@ -83,6 +85,7 @@
   const relayMarker = document.querySelector("[data-master-marker]");
   const relayPhaseLabel = document.querySelector("[data-phase-label]");
   const relayFeedback = document.querySelector("[data-relay-feedback]");
+  const relayCheck = document.querySelector("[data-relay-check]");
   const thermalPanel = document.querySelector("[data-thermal-phase]");
   const thermalState = document.querySelector("[data-thermal-state]");
   const thermalNote = document.querySelector("[data-thermal-note]");
@@ -98,6 +101,7 @@
     nextBeat: 0,
     progress: 0,
     completed: 0,
+    alignment: "standby",
     feedback: "Start the master beat, then sync units 01–04 in order.",
     feedbackUntil: 0
   };
@@ -173,7 +177,24 @@
   }
 
   function resetRelayMarks() {
-    geysers.forEach(geyser => { geyser.relaySynced = false; });
+    geysers.forEach(geyser => {
+      geyser.relaySynced = false;
+      geyser.relaySyncBeat = null;
+      geyser.relaySyncPhaseMs = null;
+    });
+    relay.alignment = relay.running ? "checking" : "standby";
+  }
+
+  function verifyRelayAlignment() {
+    const firstBeat = geysers[0] && geysers[0].relaySyncBeat;
+    const matchingUnits = geysers.filter((unit, index) =>
+      unit.relaySynced &&
+      unit.relaySyncBeat === firstBeat + index &&
+      Number.isFinite(unit.relaySyncPhaseMs) &&
+      unit.relaySyncPhaseMs >= 0 &&
+      unit.relaySyncPhaseMs <= relay.windowMs
+    ).length;
+    relay.alignment = matchingUnits === geysers.length ? "matched" : "mismatch";
   }
 
   function toggleRelay() {
@@ -228,12 +249,17 @@
 
     if (relay.progress === 0 && relay.completed > 0) resetRelayMarks();
     geysers[index].relaySynced = true;
+    geysers[index].relaySyncBeat = beat;
+    geysers[index].relaySyncPhaseMs = phase;
     relay.progress += 1;
     relay.nextBeat = beat + 1;
     if (relay.progress === geysers.length) {
       relay.completed += 1;
       relay.progress = 0;
-      setRelayFeedback(`Relay synchronized · bar ${relay.completed} complete.`, now);
+      verifyRelayAlignment();
+      setRelayFeedback(relay.alignment === "matched"
+        ? `All ${geysers.length} units match the master beat · bar ${relay.completed} verified.`
+        : `Bar ${relay.completed} failed alignment check. Retry the relay.`, now);
     } else {
       setRelayFeedback(`Unit ${String(index + 1).padStart(2, "0")} locked. Next: unit ${String(index + 2).padStart(2, "0")}.`, now);
     }
@@ -241,6 +267,7 @@
 
   function renderRelay(now) {
     relayPanel.dataset.running = String(relay.running);
+    relayPanel.dataset.alignment = relay.alignment;
     relayToggle.textContent = relay.running ? "STOP RELAY" : "START RELAY";
 
     let beat = -1;
@@ -286,6 +313,14 @@
       relay.feedback = countingIn ? "Listen for the master beat. Unit 01 leads." : relay.running ? `Sync unit ${String(relay.progress + 1).padStart(2, "0")} on its beat.` : "Start the master beat, then sync units 01–04 in order.";
     }
     relayFeedback.textContent = relay.feedback;
+    const matchedUnits = geysers.filter(unit => unit.relaySynced).length;
+    relayCheck.textContent = relay.alignment === "matched"
+      ? `MATCH · ${matchedUnits}/${geysers.length}`
+      : relay.alignment === "mismatch"
+        ? `OUT OF SYNC · ${matchedUnits}/${geysers.length}`
+        : relay.alignment === "checking"
+          ? `VERIFYING · ${matchedUnits}/${geysers.length}`
+          : `WAITING · ${matchedUnits}/${geysers.length}`;
 
     relayPanel.querySelectorAll("[data-beat-pip]").forEach(pip => {
       const index = Number(pip.dataset.beatPip);
