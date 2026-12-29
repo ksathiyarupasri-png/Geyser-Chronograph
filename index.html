@@ -52,7 +52,10 @@
             <span class="hud-label">CHRONO CHARGE</span>
             <div class="charge-track"><span id="charge"></span></div>
           </div>
-          <button id="pause-button" class="icon-button" type="button" aria-label="Pause game" title="Pause (P)">Ⅱ</button>
+          <div class="hud-tools">
+            <button id="sound-toggle" class="icon-button sound-toggle" type="button" aria-label="Toggle sound effects" aria-pressed="true" title="Sound effects on (M)">SFX</button>
+            <button id="pause-button" class="icon-button" type="button" aria-label="Pause game" title="Pause (P)">Ⅱ</button>
+          </div>
         </div>
 
         <canvas id="game" width="960" height="600" aria-label="Game field. Move with arrow keys or A and D, jump with Space or Up, dash with Shift, operate nearby vents with E, use keys 1 through 4, or click a numbered console."></canvas>

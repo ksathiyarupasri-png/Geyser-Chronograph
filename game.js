@@ -11,6 +11,7 @@
   const chargeElement = document.getElementById("charge");
   const bestElement = document.getElementById("best-score");
   const pauseButton = document.getElementById("pause-button");
+  const soundToggle = document.getElementById("sound-toggle");
 
   const W = 960;
   const H = 600;
@@ -55,6 +56,8 @@
   const player = { x: 480, y: FLOOR - 42, vx: 0, vy: 0, w: 27, h: 39, grounded: true, invulnerable: 0, dashTime: 0, dashCooldown: 0, facing: 1 };
   let state = "ready";
   let selectedLevel = 1;
+  let soundEnabled = true;
+  let audioContext = null;
   let elapsed = 0;
   let score = 0;
   let lives = 3;
@@ -69,6 +72,95 @@
   bestElement.textContent = formatScore(best);
 
   const random = (min, max) => min + Math.random() * (max - min);
+  const audioContextConstructor = window.AudioContext || window.webkitAudioContext;
+
+  const soundPatterns = {
+    jump: [{ frequency: 270, endFrequency: 430, duration: .11, volume: .045 }],
+    dash: [
+      { frequency: 480, endFrequency: 760, duration: .09, volume: .04 },
+      { frequency: 740, endFrequency: 980, delay: .04, duration: .08, volume: .025 }
+    ],
+    stabilize: [
+      { frequency: 390, endFrequency: 600, duration: .13, volume: .05 },
+      { frequency: 590, endFrequency: 880, delay: .08, duration: .16, volume: .035 }
+    ],
+    collect: [
+      { frequency: 660, duration: .08, volume: .035 },
+      { frequency: 880, delay: .06, duration: .1, volume: .03 }
+    ],
+    warning: [{ frequency: 560, endFrequency: 430, duration: .14, wave: "triangle", volume: .03 }],
+    syncGood: [
+      { frequency: 520, duration: .1, volume: .04 },
+      { frequency: 780, delay: .07, duration: .13, volume: .04 }
+    ],
+    syncBad: [{ frequency: 250, endFrequency: 145, duration: .2, wave: "triangle", volume: .05 }],
+    pressure: [{ frequency: 190, endFrequency: 110, duration: .18, wave: "triangle", volume: .045 }],
+    hit: [{ frequency: 170, endFrequency: 65, duration: .28, wave: "sawtooth", volume: .055 }],
+    relayStart: [{ frequency: 330, endFrequency: 520, duration: .16, volume: .04 }],
+    relayStop: [{ frequency: 360, endFrequency: 240, duration: .12, volume: .035 }],
+    pause: [{ frequency: 440, endFrequency: 330, duration: .1, volume: .025 }],
+    win: [
+      { frequency: 523, duration: .18, volume: .045 },
+      { frequency: 659, delay: .12, duration: .18, volume: .04 },
+      { frequency: 784, delay: .24, duration: .18, volume: .04 },
+      { frequency: 1046, delay: .36, duration: .32, volume: .045 }
+    ],
+    loss: [
+      { frequency: 330, endFrequency: 270, duration: .16, volume: .045 },
+      { frequency: 247, endFrequency: 190, delay: .14, duration: .2, volume: .04 },
+      { frequency: 165, endFrequency: 100, delay: .3, duration: .3, volume: .04 }
+    ],
+    toggleOn: [{ frequency: 600, endFrequency: 820, duration: .08, volume: .025 }]
+  };
+
+  function getAudioContext() {
+    if (!soundEnabled || !audioContextConstructor) return null;
+    if (!audioContext) audioContext = new audioContextConstructor();
+    if (audioContext.state === "suspended") {
+      audioContext.resume().catch(error => console.error("Unable to resume sound effects.", error));
+    }
+    return audioContext;
+  }
+
+  function playSound(name) {
+    const context = getAudioContext();
+    const pattern = soundPatterns[name];
+    if (!context || !pattern) return;
+
+    for (const note of pattern) {
+      const startAt = context.currentTime + (note.delay || 0);
+      const duration = note.duration;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = note.wave || "sine";
+      oscillator.frequency.setValueAtTime(note.frequency, startAt);
+      if (note.endFrequency) oscillator.frequency.exponentialRampToValueAtTime(note.endFrequency, startAt + duration);
+      gain.gain.setValueAtTime(.0001, startAt);
+      gain.gain.exponentialRampToValueAtTime(note.volume, startAt + .012);
+      gain.gain.exponentialRampToValueAtTime(.0001, startAt + duration);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(startAt);
+      oscillator.stop(startAt + duration + .015);
+    }
+  }
+
+  function renderSoundToggle() {
+    soundToggle.dataset.soundEnabled = String(soundEnabled);
+    soundToggle.setAttribute("aria-pressed", String(soundEnabled));
+    soundToggle.title = `Sound effects ${soundEnabled ? "on" : "off"} (M)`;
+  }
+
+  function toggleSoundEffects() {
+    soundEnabled = !soundEnabled;
+    renderSoundToggle();
+    if (soundEnabled) {
+      playSound("toggleOn");
+    } else if (audioContext && audioContext.state === "running") {
+      audioContext.suspend().catch(error => console.error("Unable to suspend sound effects.", error));
+    }
+  }
+
   function getThermalPhaseSeconds() {
     return selectedLevel === 2 ? LEVEL_TWO.thermalPhaseSeconds : THERMAL_PHASE_SECONDS;
   }
@@ -450,9 +542,13 @@
   function setRelayFeedback(message, now = performance.now()) {
     relay.feedback = message;
     relay.feedbackUntil = now + 1300;
+    relayFeedback.classList.remove("feedback-pop");
+    void relayFeedback.offsetWidth;
+    relayFeedback.classList.add("feedback-pop");
   }
 
   function showSyncAttempt(index, correct, now) {
+    playSound(correct ? "syncGood" : "syncBad");
     relay.attemptResult = correct ? "correct" : "incorrect";
     relay.attemptUnitIndex = index;
     relay.attemptUntil = now + 750;
@@ -502,6 +598,7 @@
     resetRelayMarks();
 
     if (relay.running) {
+      playSound("relayStart");
       relay.startAt = now + relay.beatMs * 2;
       guide.relayStarted = true;
       renderLevelGuide();
@@ -509,6 +606,7 @@
         ? "Count in. WEST 01 + EAST 03 are the first dual targets."
         : "Listen for the master beat. Unit 01 leads.", now);
     } else {
+      playSound("relayStop");
       setRelayFeedback("Relay stopped. Lap timers keep running.", now);
     }
     renderRelay(now);
@@ -775,6 +873,7 @@
 
   function finishGame(won) {
     state = "over";
+    playSound(won ? "win" : "loss");
     const newBest = score > best;
     if (newBest) {
       best = score;
@@ -799,6 +898,7 @@
 
   function togglePause() {
     if (state === "playing") {
+      playSound("pause");
       state = "paused";
       document.getElementById("overlay-eyebrow").textContent = "EXPEDITION PAUSED";
       document.getElementById("overlay-title").innerHTML = "Catch<br><em>your breath.</em>";
@@ -807,16 +907,25 @@
       levelSelector.hidden = true;
       overlay.classList.remove("hidden");
     } else if (state === "paused") {
+      playSound("pause");
       state = "playing";
       levelSelector.hidden = true;
       overlay.classList.add("hidden");
     }
   }
 
+  function updateAnimatedHudValue(element, value) {
+    if (element.textContent === value) return;
+    element.textContent = value;
+    element.classList.remove("hud-value-pop");
+    void element.offsetWidth;
+    element.classList.add("hud-value-pop");
+  }
+
   function updateHud() {
-    scoreElement.textContent = formatScore(score);
+    updateAnimatedHudValue(scoreElement, formatScore(score));
     timeElement.textContent = String(Math.max(0, Math.ceil(ROUND_LENGTH - elapsed))).padStart(2, "0");
-    livesElement.textContent = `${"♥ ".repeat(lives).trim()}${"♡ ".repeat(3 - lives)}`.trim();
+    updateAnimatedHudValue(livesElement, `${"♥ ".repeat(lives).trim()}${"♡ ".repeat(3 - lives)}`.trim());
     livesElement.setAttribute("aria-label", `${lives} ${lives === 1 ? "life" : "lives"}`);
     chargeElement.style.width = `${charge}%`;
   }
@@ -854,6 +963,7 @@
   }
 
   function startEruption(geyser) {
+    playSound("warning");
     geyser.mode = "warning";
     geyser.phase = 0;
     geyser.height = 0;
@@ -957,6 +1067,7 @@
         if (selectedLevel === 2) {
           hitPlayer();
         } else {
+          playSound("pressure");
           player.vx = wave.direction * 245;
           player.vy = -180;
           player.grounded = false;
@@ -974,6 +1085,7 @@
   function stabilizeVent(geyser) {
     if (state !== "playing" || !geyser || geyser.stabilized) return;
 
+    playSound("stabilize");
     geyser.stabilized = true;
     pressureWaves = pressureWaves.filter(wave => wave.source !== geyser);
     if (geysers.indexOf(geyser) === 0) {
@@ -1024,6 +1136,7 @@
   }
 
   function hitPlayer() {
+    playSound("hit");
     lives -= 1;
     player.invulnerable = 1.35;
     player.vy = -320;
@@ -1050,11 +1163,13 @@
     player.vx = Math.max(-255, Math.min(255, player.vx));
 
     if (jump && player.grounded) {
+      playSound("jump");
       player.vy = -565;
       player.grounded = false;
       spawnBurst(player.x, FLOOR - 4, "#d0d5aa", 5);
     }
     if (dash && player.dashCooldown <= 0) {
+      playSound("dash");
       player.dashTime = .2;
       player.dashCooldown = .85;
       player.vx = player.facing * 630;
@@ -1090,6 +1205,7 @@
         radius: drop.radius
       }, getPlayerBounds())) {
         drop.collected = true;
+        playSound("collect");
         score += 100;
         charge = Math.min(100, charge + 13);
         spawnBurst(drop.x, drop.y, "#f2d274", 12);
@@ -1626,6 +1742,7 @@
   relayToggle.addEventListener("click", toggleRelay);
 
   startButton.addEventListener("click", () => {
+    getAudioContext();
     if (state === "paused") togglePause();
     else {
       document.getElementById("overlay-title").innerHTML = "Geyser<br><em>Chronograph</em>";
@@ -1649,6 +1766,7 @@
     stabilizeVent(geyser);
   });
 
+  soundToggle.addEventListener("click", toggleSoundEffects);
   pauseButton.addEventListener("click", togglePause);
   window.addEventListener("keydown", event => {
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space"].includes(event.code)) event.preventDefault();
@@ -1656,6 +1774,7 @@
     if (event.code === "KeyE" && !event.repeat) operateNearestVent();
     if (unitKeys.has(event.code) && !event.repeat) stabilizeVent(geysers[unitKeys.get(event.code)]);
     if (event.code === "KeyP" && !event.repeat) togglePause();
+    if (event.code === "KeyM" && !event.repeat) toggleSoundEffects();
     if (event.code === "Enter" && (state === "ready" || state === "over")) startButton.click();
   });
   window.addEventListener("keyup", event => keys.delete(event.code));
@@ -1683,6 +1802,7 @@
   });
 
   window.addEventListener("resize", resizeCanvas);
+  renderSoundToggle();
   selectLevel(1);
   renderLevelGuide();
   resizeCanvas();
