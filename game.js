@@ -16,6 +16,8 @@
   const H = 600;
   const FLOOR = 506;
   const ROUND_LENGTH = 60;
+  const VENT_MACHINE_OFFSET_X = 39;
+  const VENT_MACHINE_HIT_RADIUS_X = 23;
   const THERMAL_PHASE_SECONDS = 10;
   const vents = [180, 388, 590, 790];
   const unitKeys = new Map([
@@ -26,6 +28,7 @@
   ]);
   const keys = new Set();
   const touch = { left: false, right: false, jump: false };
+  let pointerPosition = null;
   const player = { x: 480, y: FLOOR - 42, vx: 0, vy: 0, w: 27, h: 39, grounded: true, invulnerable: 0, dashTime: 0, dashCooldown: 0, facing: 1 };
   let state = "ready";
   let elapsed = 0;
@@ -492,6 +495,23 @@
     if (nearest && nearestDistance <= 82) stabilizeVent(nearest);
   }
 
+  function getCanvasPoint(event) {
+    const bounds = canvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - bounds.left) * W / bounds.width,
+      y: (event.clientY - bounds.top) * H / bounds.height
+    };
+  }
+
+  function getVentMachineAtPoint(point) {
+    return geysers.find(geyser => {
+      const machineX = geyser.x + VENT_MACHINE_OFFSET_X;
+      return Math.abs(point.x - machineX) <= VENT_MACHINE_HIT_RADIUS_X
+        && point.y >= FLOOR - 37
+        && point.y <= FLOOR + 6;
+    });
+  }
+
   function hitPlayer() {
     lives -= 1;
     player.invulnerable = 1.35;
@@ -859,13 +879,19 @@
   }
 
   function drawVentMachines() {
+    let pointerOnMachine = false;
     for (let index = 0; index < geysers.length; index++) {
       const geyser = geysers[index];
-      const x = geyser.x + 39;
+      const x = geyser.x + VENT_MACHINE_OFFSET_X;
       const y = FLOOR - 32;
       const inRange = state === "playing" && player.grounded && Math.abs(player.x - geyser.x) <= 82;
       const active = geyser.stabilized;
       const unit = index + 1;
+      const hovered = state === "playing" && pointerPosition
+        && Math.abs(pointerPosition.x - x) <= VENT_MACHINE_HIT_RADIUS_X
+        && pointerPosition.y >= FLOOR - 37
+        && pointerPosition.y <= FLOOR + 6;
+      if (hovered) pointerOnMachine = true;
 
       ctx.strokeStyle = "#526b5c";
       ctx.lineWidth = 4;
@@ -881,6 +907,11 @@
       ctx.fillRect(x - 18, y + 7, 37, 5);
       ctx.fillStyle = "#263b3b";
       ctx.fillRect(x - 11, y + 13, 23, 15);
+      if (hovered) {
+        ctx.strokeStyle = "#f2d274";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x - 19, y + 6, 39, 28);
+      }
       ctx.fillStyle = "#d9c889";
       ctx.font = "7px DM Mono, monospace";
       ctx.textAlign = "center";
@@ -901,8 +932,10 @@
       ctx.arc(x + 11, y + 14, 2, 0, Math.PI * 2);
       ctx.fill();
 
-      if (inRange) {
-        const label = active ? `UNIT ${unit} · ${Math.ceil(geyser.safeUntil - elapsed)}s` : `E · ${unit} OPERATE`;
+      if (inRange || hovered) {
+        const label = active
+          ? `UNIT ${unit} · ${Math.ceil(geyser.safeUntil - elapsed)}s`
+          : hovered ? `CLICK · UNIT ${unit}` : `E · ${unit} OPERATE`;
         ctx.font = "9px DM Mono, monospace";
         const width = ctx.measureText(label).width + 16;
         ctx.fillStyle = "rgba(12, 31, 33, .9)";
@@ -915,6 +948,7 @@
         ctx.textAlign = "left";
       }
     }
+    canvas.style.cursor = pointerOnMachine ? "pointer" : "";
   }
 
   function drawCollectibles() {
@@ -1033,10 +1067,25 @@
     else {
       document.getElementById("overlay-eyebrow").textContent = "YELLOWSTONE · GEOTHERMAL FIELD";
       document.getElementById("overlay-title").innerHTML = "Geyser<br><em>Chronograph</em>";
-      document.getElementById("overlay-copy").innerHTML = "Collect sparks and avoid eruptions.<br>Use E nearby or keys 1–4 for individual units.";
+      document.getElementById("overlay-copy").innerHTML = "Collect sparks and avoid eruptions.<br>Operate with E nearby, keys 1–4, or click a console.";
       startButton.innerHTML = 'PLAY <span aria-hidden="true">↗</span>';
       startGame();
     }
+  });
+
+  canvas.addEventListener("pointermove", event => {
+    pointerPosition = getCanvasPoint(event);
+  });
+  canvas.addEventListener("pointerleave", () => {
+    pointerPosition = null;
+    canvas.style.cursor = "";
+  });
+  canvas.addEventListener("pointerdown", event => {
+    if (state !== "playing") return;
+    const geyser = getVentMachineAtPoint(getCanvasPoint(event));
+    if (!geyser) return;
+    event.preventDefault();
+    stabilizeVent(geyser);
   });
 
   pauseButton.addEventListener("click", togglePause);
