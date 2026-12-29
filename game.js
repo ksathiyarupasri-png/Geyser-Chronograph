@@ -34,7 +34,8 @@
     initialCooldown: 4.5,
     initialCooldownStep: 1.5,
     plumeHeight: 155,
-    syncWindowMs: 360
+    syncWindowMs: 260,
+    thermalPhaseSeconds: 6
   });
   const VENT_MACHINE_OFFSET_X = 39;
   const VENT_MACHINE_HIT_RADIUS_X = 23;
@@ -65,14 +66,20 @@
   bestElement.textContent = formatScore(best);
 
   const random = (min, max) => min + Math.random() * (max - min);
+  function getThermalPhaseSeconds() {
+    return selectedLevel === 2 ? LEVEL_TWO.thermalPhaseSeconds : THERMAL_PHASE_SECONDS;
+  }
+
   function isExpansionPhase() {
-    return elapsed % (THERMAL_PHASE_SECONDS * 2) < THERMAL_PHASE_SECONDS;
+    const phaseSeconds = getThermalPhaseSeconds();
+    return elapsed % (phaseSeconds * 2) < phaseSeconds;
   }
 
   function getThermalIntensity() {
-    const cycleElapsed = elapsed % (THERMAL_PHASE_SECONDS * 2);
-    const phaseElapsed = cycleElapsed % THERMAL_PHASE_SECONDS;
-    return cycleElapsed < THERMAL_PHASE_SECONDS ? phaseElapsed / THERMAL_PHASE_SECONDS : 1 - phaseElapsed / THERMAL_PHASE_SECONDS;
+    const phaseSeconds = getThermalPhaseSeconds();
+    const cycleElapsed = elapsed % (phaseSeconds * 2);
+    const phaseElapsed = cycleElapsed % phaseSeconds;
+    return cycleElapsed < phaseSeconds ? phaseElapsed / phaseSeconds : 1 - phaseElapsed / phaseSeconds;
   }
 
   function formatScore(value) {
@@ -627,10 +634,11 @@
   }
 
   function renderThermalCycle() {
-    const cycleElapsed = elapsed % (THERMAL_PHASE_SECONDS * 2);
-    const expanding = cycleElapsed < THERMAL_PHASE_SECONDS;
-    const phaseElapsed = cycleElapsed % THERMAL_PHASE_SECONDS;
-    const progress = phaseElapsed / THERMAL_PHASE_SECONDS;
+    const phaseSeconds = getThermalPhaseSeconds();
+    const cycleElapsed = elapsed % (phaseSeconds * 2);
+    const expanding = cycleElapsed < phaseSeconds;
+    const phaseElapsed = cycleElapsed % phaseSeconds;
+    const progress = phaseElapsed / phaseSeconds;
     const temperature = expanding ? 82 + progress * 34 : 116 - progress * 34;
 
     thermalPanel.dataset.thermalPhase = expanding ? "expansion" : "contraction";
@@ -639,8 +647,9 @@
       ? expanding ? "Pressure rising · paired vents respond" : "Pressure easing · lanes settle"
       : expanding ? "Pressure rising · springs stay gentle" : "Pressure easing · basin settles";
     thermalFill.style.width = `${progress * 100}%`;
+    thermalMeter.setAttribute("aria-valuemax", String(phaseSeconds));
     thermalMeter.setAttribute("aria-valuenow", phaseElapsed.toFixed(1));
-    thermalCountdown.textContent = `SHIFT IN ${(THERMAL_PHASE_SECONDS - phaseElapsed).toFixed(1)}S`;
+    thermalCountdown.textContent = `SHIFT IN ${(phaseSeconds - phaseElapsed).toFixed(1)}S`;
     basinTemperature.textContent = `${Math.round(temperature)}°C`;
   }
   function resizeCanvas() {
