@@ -759,6 +759,30 @@
     }
   }
 
+  function getPlayerBounds() {
+    return {
+      left: player.x - player.w / 2,
+      top: player.y,
+      right: player.x + player.w / 2,
+      bottom: player.y + player.h
+    };
+  }
+
+  function intersectsAabb(first, second) {
+    return first.left < second.right
+      && first.right > second.left
+      && first.top < second.bottom
+      && first.bottom > second.top;
+  }
+
+  function circleIntersectsAabb(circle, bounds) {
+    const closestX = Math.max(bounds.left, Math.min(circle.x, bounds.right));
+    const closestY = Math.max(bounds.top, Math.min(circle.y, bounds.bottom));
+    const dx = circle.x - closestX;
+    const dy = circle.y - closestY;
+    return dx * dx + dy * dy < circle.radius * circle.radius;
+  }
+
   function startEruption(geyser) {
     geyser.mode = "warning";
     geyser.phase = 0;
@@ -834,10 +858,15 @@
         }
       }
 
-      if (geyser.mode === "active" && player.invulnerable <= 0 && player.dashTime <= 0) {
-        const overlapsX = Math.abs(player.x - geyser.x) < 34;
-        const overlapsY = player.y + player.h > FLOOR - geyser.height;
-        if (overlapsX && overlapsY) hitPlayer();
+      if (geyser.mode === "active" && geyser.height > 0
+        && player.invulnerable <= 0 && player.dashTime <= 0) {
+        const plumeBounds = {
+          left: geyser.x - 21,
+          top: FLOOR - geyser.height,
+          right: geyser.x + 21,
+          bottom: FLOOR
+        };
+        if (intersectsAabb(getPlayerBounds(), plumeBounds)) hitPlayer();
       }
     }
   }
@@ -847,9 +876,13 @@
     for (const wave of pressureWaves) {
       wave.x += wave.direction * wave.speed * dt;
       wave.phase += dt * 8;
-      const onGround = player.y + player.h >= FLOOR - 27 && player.y < FLOOR - 4;
       if (!wave.hit && player.invulnerable <= 0 && player.dashTime <= 0
-        && onGround && Math.abs(player.x - wave.x) <= player.w / 2 + 17) {
+        && intersectsAabb(getPlayerBounds(), {
+          left: wave.x - 17,
+          top: FLOOR - 21,
+          right: wave.x + 17,
+          bottom: FLOOR
+        })) {
         wave.hit = true;
         if (selectedLevel === 2) {
           hitPlayer();
@@ -981,7 +1014,11 @@
       drop.vy += 120 * dt;
       drop.x += drop.vx * dt;
       drop.y += drop.vy * dt;
-      if (!drop.collected && Math.abs(player.x - drop.x) < 22 && Math.abs(player.y + player.h / 2 - drop.y) < 26) {
+      if (!drop.collected && circleIntersectsAabb({
+        x: drop.x,
+        y: drop.y + Math.sin(drop.phase) * 4,
+        radius: drop.radius
+      }, getPlayerBounds())) {
         drop.collected = true;
         score += 100;
         charge = Math.min(100, charge + 13);
