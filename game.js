@@ -17,6 +17,12 @@
   const FLOOR = 506;
   const ROUND_LENGTH = 60;
   const vents = [180, 388, 590, 790];
+  const unitKeys = new Map([
+    ["Digit1", 0], ["Numpad1", 0],
+    ["Digit2", 1], ["Numpad2", 1],
+    ["Digit3", 2], ["Numpad3", 2],
+    ["Digit4", 3], ["Numpad4", 3]
+  ]);
   const keys = new Set();
   const touch = { left: false, right: false, jump: false };
   const player = { x: 480, y: FLOOR - 42, vx: 0, vy: 0, w: 27, h: 39, grounded: true, invulnerable: 0, dashTime: 0, dashCooldown: 0, facing: 1 };
@@ -193,6 +199,20 @@
     }
   }
 
+  function stabilizeVent(geyser) {
+    if (state !== "playing" || !geyser || geyser.stabilized) return;
+
+    geyser.stabilized = true;
+    geyser.safeUntil = elapsed + 5;
+    geyser.mode = "idle";
+    geyser.phase = 0;
+    geyser.height = 0;
+    score += 125;
+    charge = Math.min(100, charge + 20);
+    spawnBurst(geyser.x, FLOOR - 14, "#f2d274", 14);
+    updateHud();
+  }
+
   function operateNearestVent() {
     if (state !== "playing" || !player.grounded) return;
 
@@ -206,17 +226,7 @@
       }
     }
 
-    if (!nearest || nearestDistance > 82 || nearest.stabilized) return;
-
-    nearest.stabilized = true;
-    nearest.safeUntil = elapsed + 5;
-    nearest.mode = "idle";
-    nearest.phase = 0;
-    nearest.height = 0;
-    score += 125;
-    charge = Math.min(100, charge + 20);
-    spawnBurst(nearest.x, FLOOR - 14, "#f2d274", 14);
-    updateHud();
+    if (nearest && nearestDistance <= 82) stabilizeVent(nearest);
   }
 
   function hitPlayer() {
@@ -537,11 +547,13 @@
   }
 
   function drawVentMachines() {
-    for (const geyser of geysers) {
+    for (let index = 0; index < geysers.length; index++) {
+      const geyser = geysers[index];
       const x = geyser.x + 39;
       const y = FLOOR - 32;
       const inRange = state === "playing" && player.grounded && Math.abs(player.x - geyser.x) <= 82;
       const active = geyser.stabilized;
+      const unit = index + 1;
 
       ctx.strokeStyle = "#526b5c";
       ctx.lineWidth = 4;
@@ -557,6 +569,10 @@
       ctx.fillRect(x - 18, y + 7, 37, 5);
       ctx.fillStyle = "#263b3b";
       ctx.fillRect(x - 11, y + 13, 23, 15);
+      ctx.fillStyle = "#d9c889";
+      ctx.font = "7px DM Mono, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(String(unit).padStart(2, "0"), x, y + 12);
       ctx.strokeStyle = active ? "#a4db9a" : "#c5bd88";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -574,7 +590,7 @@
       ctx.fill();
 
       if (inRange) {
-        const label = active ? `STABLE ${Math.ceil(geyser.safeUntil - elapsed)}s` : "E  OPERATE";
+        const label = active ? `UNIT ${unit} · ${Math.ceil(geyser.safeUntil - elapsed)}s` : `E · ${unit} OPERATE`;
         ctx.font = "9px DM Mono, monospace";
         const width = ctx.measureText(label).width + 16;
         ctx.fillStyle = "rgba(12, 31, 33, .9)";
@@ -693,7 +709,7 @@
     else {
       document.getElementById("overlay-eyebrow").textContent = "YELLOWSTONE · GEOTHERMAL FIELD";
       document.getElementById("overlay-title").innerHTML = "Geyser<br><em>Chronograph</em>";
-      document.getElementById("overlay-copy").textContent = "Dodge eruptions. Collect chrono sparks. Survive the minute.";
+      document.getElementById("overlay-copy").innerHTML = "Collect sparks and avoid eruptions.<br>Use E nearby or keys 1–4 for individual units.";
       startButton.innerHTML = 'PLAY <span aria-hidden="true">↗</span>';
       startGame();
     }
@@ -704,6 +720,7 @@
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space"].includes(event.code)) event.preventDefault();
     keys.add(event.code);
     if (event.code === "KeyE" && !event.repeat) operateNearestVent();
+    if (unitKeys.has(event.code) && !event.repeat) stabilizeVent(geysers[unitKeys.get(event.code)]);
     if (event.code === "KeyP" && !event.repeat) togglePause();
     if (event.code === "Enter" && (state === "ready" || state === "over")) startButton.click();
   });
