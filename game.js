@@ -136,6 +136,12 @@
   const guideTitle = document.querySelector("[data-guide-title]");
   const guideMessage = document.querySelector("[data-guide-message]");
   const guideProgress = document.querySelector("[data-guide-progress]");
+  const hudLevel = document.querySelector("[data-hud-level]");
+  const hudSync = document.querySelector("[data-hud-sync]");
+  const hudSyncBlock = document.querySelector(".sync-block");
+  const hudProgress = document.querySelector("[data-hud-progress]");
+  const hudProgressFill = document.querySelector("[data-hud-progress-fill]");
+  const hudProgressValue = document.querySelector("[data-hud-progress-value]");
   const guide = {
     reachedFirstVent: false,
     firstVentOperated: false,
@@ -232,6 +238,25 @@
     renderRelay(performance.now());
   }
 
+  function getLevelOneGuideStep() {
+    return !guide.reachedFirstVent ? 0
+      : !guide.firstVentOperated ? 1
+        : !guide.firstTimerStarted ? 2
+          : !guide.relayStarted ? 3
+            : guide.relayCompleted ? 8
+              : 4 + relay.progress;
+  }
+
+  function getLevelTwoProgress() {
+    if (guide.relayCompleted) return 1;
+    const lockedTargets = getRelayTargets().filter(index => relay.syncedThisBeat.has(index));
+    return Math.min(1, (relay.progress + lockedTargets.length / 2) / 2);
+  }
+
+  function getLevelProgress() {
+    return selectedLevel === 2 ? getLevelTwoProgress() : getLevelOneGuideStep() / 8;
+  }
+
   function renderLevelGuide(now = performance.now()) {
     if (selectedLevel === 2) {
       guideTitle.textContent = "LEVEL 02 · DUAL-LANE DRILL";
@@ -253,9 +278,8 @@
 
       const targets = getRelayTargets();
       const lockedTargets = targets.filter(index => relay.syncedThisBeat.has(index));
-      const pairProgress = relay.progress + lockedTargets.length / targets.length;
       guideStepLabel.textContent = `PAIR ${relay.progress + 1} OF 2 · ${lockedTargets.length}/2 LOCKED`;
-      guideProgress.style.width = `${pairProgress / 2 * 100}%`;
+      guideProgress.style.width = `${getLevelTwoProgress() * 100}%`;
       if (now < relay.startAt) {
         guideMessage.textContent = "Two-beat count-in. Pair 1: WEST 01 + EAST 03 on the first cue; pair 2: WEST 02 + EAST 04 on the next.";
         return;
@@ -281,12 +305,7 @@
     }
 
     guideTitle.textContent = "LEVEL 01 · FIELD GUIDE";
-    const step = !guide.reachedFirstVent ? 0
-      : !guide.firstVentOperated ? 1
-        : !guide.firstTimerStarted ? 2
-          : !guide.relayStarted ? 3
-            : guide.relayCompleted ? 8
-              : 4 + relay.progress;
+    const step = getLevelOneGuideStep();
     const instructions = [
       "Move to vent 01 with the arrow keys or A/D. Pressure fronts travel along the ground; jump over them or stabilize their vent.",
       "At vent 01, press E, key 1, OPERATE, or click its numbered console.",
@@ -328,6 +347,45 @@
     if (!guide.reachedFirstVent && Math.abs(player.x - geysers[0].x) <= 82) {
       guide.reachedFirstVent = true;
       renderLevelGuide();
+    }
+  }
+
+  function renderHudStatus(now) {
+    const levelText = `0${selectedLevel}`;
+    if (hudLevel.textContent !== levelText) hudLevel.textContent = levelText;
+
+    let syncState = "standby";
+    let syncText = "STANDBY";
+    if (relay.running) {
+      if (now < relay.startAt) {
+        syncState = "active";
+        syncText = "COUNT IN";
+      } else if (relay.alignment === "matched") {
+        syncState = "matched";
+        syncText = `MATCHED ${geysers.length}/${geysers.length}`;
+      } else if (relay.alignment === "mismatch") {
+        syncState = "mismatch";
+        syncText = "OFF BEAT";
+      } else {
+        syncState = "active";
+        const syncedCount = selectedLevel === 2
+          ? relay.progress * 2 + relay.syncedThisBeat.size
+          : relay.progress;
+        syncText = syncedCount > 0 ? `SYNC ${syncedCount}/${geysers.length}` : "LISTENING";
+      }
+    } else if (relay.alignment === "matched") {
+      syncState = "matched";
+      syncText = `MATCHED ${geysers.length}/${geysers.length}`;
+    }
+    if (hudSync.textContent !== syncText) hudSync.textContent = syncText;
+    hudSyncBlock.dataset.hudSyncState = syncState;
+
+    const progress = Math.round(getLevelProgress() * 100);
+    const progressText = `${progress}%`;
+    if (hudProgressFill.style.width !== progressText) hudProgressFill.style.width = progressText;
+    if (hudProgressValue.textContent !== progressText) hudProgressValue.textContent = progressText;
+    if (hudProgress.getAttribute("aria-valuenow") !== String(progress)) {
+      hudProgress.setAttribute("aria-valuenow", String(progress));
     }
   }
 
@@ -635,6 +693,7 @@
       panel.querySelector('[data-unit-action="sync"]').disabled = !relay.running;
     });
     renderLevelGuide(now);
+    renderHudStatus(now);
   }
 
   function renderThermalCycle() {

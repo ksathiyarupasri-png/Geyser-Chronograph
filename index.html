@@ -19,9 +19,26 @@
 
       <section class="game-frame" aria-label="Geyser Chronograph arcade game">
         <div class="game-hud" aria-live="polite">
-          <div class="hud-block">
+          <div class="hud-block score-block">
             <span class="hud-label">SCORE</span>
             <strong id="score">0000</strong>
+          </div>
+          <div class="hud-block level-block">
+            <span class="hud-label">LEVEL</span>
+            <strong data-hud-level>01</strong>
+          </div>
+          <div class="hud-block sync-block" data-hud-sync-state="standby">
+            <span class="hud-label">TIMER SYNC</span>
+            <strong data-hud-sync>STANDBY</strong>
+          </div>
+          <div class="hud-progress">
+            <div class="hud-progress-heading">
+              <span class="hud-label">PROGRESS</span>
+              <strong data-hud-progress-value>0%</strong>
+            </div>
+            <div class="hud-progress-track" data-hud-progress role="progressbar" aria-label="Level objective progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span data-hud-progress-fill></span>
+            </div>
           </div>
           <div class="hud-block timer-block">
             <span class="hud-label">TIME</span>
