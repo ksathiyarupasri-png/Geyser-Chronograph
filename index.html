@@ -73,10 +73,27 @@
           </div>
           <p>Each unit keeps its own time and split.</p>
         </div>
+        <div class="master-relay" data-relay-panel>
+          <div class="master-relay-heading">
+            <span class="master-beat-lamp" data-master-lamp aria-hidden="true"></span>
+            <div class="master-relay-name">
+              <span>MASTER BEAT · 75 BPM</span>
+              <strong data-master-status>STANDBY</strong>
+            </div>
+          </div>
+          <div class="master-beat-readout">
+            <span data-master-readout>RELAY OFFLINE</span>
+            <div class="master-beat-pips" aria-label="Four beat staggered relay">
+              <span data-beat-pip="0">01</span><span data-beat-pip="1">02</span><span data-beat-pip="2">03</span><span data-beat-pip="3">04</span>
+            </div>
+          </div>
+          <p data-relay-feedback>Start the master beat, then sync units 01–04 in order.</p>
+          <button class="master-relay-toggle" type="button" data-relay-toggle>START RELAY</button>
+        </div>
         <div class="unit-grid">
           <article class="unit-card" data-unit-panel="0">
             <div class="unit-card-head">
-              <div class="unit-name"><span class="unit-number">01</span><div><h3>VENT ONE</h3><span data-unit-status>STOPPED</span></div></div>
+              <div class="unit-name"><span class="unit-number">01</span><div><h3>VENT ONE</h3><span data-unit-status>STOPPED</span><span class="relay-state" data-relay-status>STANDBY</span></div></div>
               <div class="lap-dial" data-lap-dial aria-hidden="true"><span class="dial-hand split-hand"></span><span class="dial-hand live-hand"></span><span class="dial-pin"></span></div>
             </div>
             <div class="unit-readouts">
@@ -87,11 +104,12 @@
               <button type="button" data-unit-action="toggle" aria-label="Start or stop vent one">START</button>
               <button type="button" data-unit-action="split" aria-label="Split or rejoin vent one">SPLIT</button>
               <button type="button" data-unit-action="reset" aria-label="Reset vent one">RESET</button>
+              <button type="button" data-unit-action="sync" aria-label="Synchronize vent one to master beat" disabled>SYNC</button>
             </div>
           </article>
           <article class="unit-card" data-unit-panel="1">
             <div class="unit-card-head">
-              <div class="unit-name"><span class="unit-number">02</span><div><h3>VENT TWO</h3><span data-unit-status>STOPPED</span></div></div>
+              <div class="unit-name"><span class="unit-number">02</span><div><h3>VENT TWO</h3><span data-unit-status>STOPPED</span><span class="relay-state" data-relay-status>STANDBY</span></div></div>
               <div class="lap-dial" data-lap-dial aria-hidden="true"><span class="dial-hand split-hand"></span><span class="dial-hand live-hand"></span><span class="dial-pin"></span></div>
             </div>
             <div class="unit-readouts">
@@ -102,11 +120,12 @@
               <button type="button" data-unit-action="toggle" aria-label="Start or stop vent two">START</button>
               <button type="button" data-unit-action="split" aria-label="Split or rejoin vent two">SPLIT</button>
               <button type="button" data-unit-action="reset" aria-label="Reset vent two">RESET</button>
+              <button type="button" data-unit-action="sync" aria-label="Synchronize vent two to master beat" disabled>SYNC</button>
             </div>
           </article>
           <article class="unit-card" data-unit-panel="2">
             <div class="unit-card-head">
-              <div class="unit-name"><span class="unit-number">03</span><div><h3>VENT THREE</h3><span data-unit-status>STOPPED</span></div></div>
+              <div class="unit-name"><span class="unit-number">03</span><div><h3>VENT THREE</h3><span data-unit-status>STOPPED</span><span class="relay-state" data-relay-status>STANDBY</span></div></div>
               <div class="lap-dial" data-lap-dial aria-hidden="true"><span class="dial-hand split-hand"></span><span class="dial-hand live-hand"></span><span class="dial-pin"></span></div>
             </div>
             <div class="unit-readouts">
@@ -117,11 +136,12 @@
               <button type="button" data-unit-action="toggle" aria-label="Start or stop vent three">START</button>
               <button type="button" data-unit-action="split" aria-label="Split or rejoin vent three">SPLIT</button>
               <button type="button" data-unit-action="reset" aria-label="Reset vent three">RESET</button>
+              <button type="button" data-unit-action="sync" aria-label="Synchronize vent three to master beat" disabled>SYNC</button>
             </div>
           </article>
           <article class="unit-card" data-unit-panel="3">
             <div class="unit-card-head">
-              <div class="unit-name"><span class="unit-number">04</span><div><h3>VENT FOUR</h3><span data-unit-status>STOPPED</span></div></div>
+              <div class="unit-name"><span class="unit-number">04</span><div><h3>VENT FOUR</h3><span data-unit-status>STOPPED</span><span class="relay-state" data-relay-status>STANDBY</span></div></div>
               <div class="lap-dial" data-lap-dial aria-hidden="true"><span class="dial-hand split-hand"></span><span class="dial-hand live-hand"></span><span class="dial-pin"></span></div>
             </div>
             <div class="unit-readouts">
@@ -132,6 +152,7 @@
               <button type="button" data-unit-action="toggle" aria-label="Start or stop vent four">START</button>
               <button type="button" data-unit-action="split" aria-label="Split or rejoin vent four">SPLIT</button>
               <button type="button" data-unit-action="reset" aria-label="Reset vent four">RESET</button>
+              <button type="button" data-unit-action="sync" aria-label="Synchronize vent four to master beat" disabled>SYNC</button>
             </div>
           </article>
         </div>

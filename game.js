@@ -58,9 +58,26 @@
     lapElapsedMs: 0,
     lapStartedAt: 0,
     lapRunning: false,
-    splitElapsedMs: null
+    splitElapsedMs: null,
+    relaySynced: false
   }));
   const unitPanels = [...document.querySelectorAll("[data-unit-panel]")];
+  const relayPanel = document.querySelector("[data-relay-panel]");
+  const relayToggle = document.querySelector("[data-relay-toggle]");
+  const relayStatus = document.querySelector("[data-master-status]");
+  const relayReadout = document.querySelector("[data-master-readout]");
+  const relayFeedback = document.querySelector("[data-relay-feedback]");
+  const relay = {
+    running: false,
+    startAt: 0,
+    beatMs: 800,
+    windowMs: 220,
+    nextBeat: 0,
+    progress: 0,
+    completed: 0,
+    feedback: "Start the master beat, then sync units 01–04 in order.",
+    feedbackUntil: 0
+  };
 
   function formatLapTime(timeMs) {
     const centiseconds = Math.floor(timeMs / 10);
@@ -103,7 +120,9 @@
     if (!unit) return;
 
     const now = performance.now();
-    if (action === "toggle") {
+    if (action === "sync") {
+      trySyncUnit(index, now);
+    } else if (action === "toggle") {
       if (unit.lapRunning) {
         unit.lapElapsedMs = getLapElapsed(unit, now);
         unit.lapRunning = false;
@@ -121,8 +140,127 @@
     }
 
     renderChronographs();
+    renderRelay(performance.now());
   }
 
+  function setRelayFeedback(message, now = performance.now()) {
+    relay.feedback = message;
+    relay.feedbackUntil = now + 1300;
+  }
+
+  function resetRelayMarks() {
+    geysers.forEach(geyser => { geyser.relaySynced = false; });
+  }
+
+  function toggleRelay() {
+    const now = performance.now();
+    relay.running = !relay.running;
+    relay.progress = 0;
+    relay.nextBeat = 0;
+    relay.completed = 0;
+    resetRelayMarks();
+
+    if (relay.running) {
+      relay.startAt = now + relay.beatMs * 2;
+      setRelayFeedback("Listen for the master beat. Unit 01 leads.", now);
+    } else {
+      setRelayFeedback("Relay stopped. Lap timers keep running.", now);
+    }
+    renderRelay(now);
+  }
+
+  function trySyncUnit(index, now = performance.now()) {
+    if (!relay.running) {
+      setRelayFeedback("Start the master beat before syncing units.", now);
+      return;
+    }
+    if (now < relay.startAt) {
+      setRelayFeedback("Listen for the count-in. Unit 01 leads.", now);
+      return;
+    }
+
+    const elapsedMs = now - relay.startAt;
+    const beat = Math.floor(elapsedMs / relay.beatMs);
+    const phase = elapsedMs % relay.beatMs;
+    if (beat > relay.nextBeat) {
+      relay.progress = 0;
+      relay.nextBeat = (Math.floor(beat / 4) + 1) * 4;
+      resetRelayMarks();
+      setRelayFeedback("Beat missed. Relay resets at the next bar.", now);
+    }
+
+    if (index !== relay.progress) {
+      setRelayFeedback(`Unit ${String(relay.progress + 1).padStart(2, "0")} is next.`, now);
+      return;
+    }
+    if (beat !== relay.nextBeat) {
+      setRelayFeedback(beat < relay.nextBeat ? "Wait for the next master beat." : "Wait for the next bar.", now);
+      return;
+    }
+    if (phase > relay.windowMs) {
+      setRelayFeedback("Late sync. Listen for this unit on the next bar.", now);
+      return;
+    }
+
+    if (relay.progress === 0 && relay.completed > 0) resetRelayMarks();
+    geysers[index].relaySynced = true;
+    relay.progress += 1;
+    relay.nextBeat = beat + 1;
+    if (relay.progress === geysers.length) {
+      relay.completed += 1;
+      relay.progress = 0;
+      setRelayFeedback(`Relay synchronized · bar ${relay.completed} complete.`, now);
+    } else {
+      setRelayFeedback(`Unit ${String(index + 1).padStart(2, "0")} locked. Next: unit ${String(index + 2).padStart(2, "0")}.`, now);
+    }
+  }
+
+  function renderRelay(now) {
+    relayPanel.dataset.running = String(relay.running);
+    relayToggle.textContent = relay.running ? "STOP RELAY" : "START RELAY";
+
+    let beat = -1;
+    let phase = 0;
+    if (relay.running && now >= relay.startAt) {
+      const elapsedMs = now - relay.startAt;
+      beat = Math.floor(elapsedMs / relay.beatMs);
+      phase = elapsedMs % relay.beatMs;
+      if (beat > relay.nextBeat) {
+        relay.progress = 0;
+        relay.nextBeat = (Math.floor(beat / 4) + 1) * 4;
+        resetRelayMarks();
+        setRelayFeedback("Beat missed. Relay resets at the next bar.", now);
+      }
+      if (relay.progress === 0 && relay.completed > 0 && beat === relay.nextBeat) resetRelayMarks();
+    }
+
+    const countingIn = relay.running && now < relay.startAt;
+    relayPanel.dataset.pulse = String(relay.running && beat >= 0 && phase < 150);
+    relayStatus.textContent = !relay.running ? "STANDBY" : countingIn ? "COUNT IN" : relay.completed > 0 && relay.progress === 0 && beat === relay.nextBeat - 1 ? `SYNCED · ${relay.completed}` : "RELAY ACTIVE";
+    relayReadout.textContent = !relay.running ? "RELAY OFFLINE" : countingIn ? `READY IN ${Math.ceil((relay.startAt - now) / relay.beatMs)}` : `BAR ${String(Math.floor(beat / 4) + 1).padStart(2, "0")} · BEAT ${(beat % 4) + 1}`;
+    if (now >= relay.feedbackUntil) {
+      relay.feedback = countingIn ? "Listen for the master beat. Unit 01 leads." : relay.running ? `Sync unit ${String(relay.progress + 1).padStart(2, "0")} on its beat.` : "Start the master beat, then sync units 01–04 in order.";
+    }
+    relayFeedback.textContent = relay.feedback;
+
+    relayPanel.querySelectorAll("[data-beat-pip]").forEach(pip => {
+      const index = Number(pip.dataset.beatPip);
+      pip.dataset.current = String(relay.running && index === relay.progress);
+      pip.dataset.complete = String(Boolean(geysers[index] && geysers[index].relaySynced));
+    });
+
+    unitPanels.forEach((panel, index) => {
+      const unit = geysers[index];
+      if (!unit) return;
+      const target = relay.running && index === relay.progress;
+      const cue = target && beat === relay.nextBeat && phase < relay.windowMs;
+      panel.dataset.relayTarget = String(target);
+      panel.dataset.relayCue = String(cue);
+      panel.dataset.relaySynced = String(unit.relaySynced);
+      panel.querySelector("[data-relay-status]").textContent = !relay.running ? "STANDBY" : cue ? "SYNC NOW" : unit.relaySynced ? "SYNCED" : target ? countingIn ? "PREPARE" : "ON DECK" : "IN QUEUE";
+      panel.querySelector('[data-unit-action="sync"]').disabled = !relay.running;
+    });
+  }
   function resizeCanvas() {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = W * ratio;
@@ -767,6 +905,7 @@
     update(dt);
     if (state !== "playing") updateEffects(dt);
     renderChronographs();
+    renderRelay(performance.now());
     draw();
     requestAnimationFrame(frame);
   }
@@ -777,6 +916,7 @@
         controlChronograph(Number(panel.dataset.unitPanel), button.dataset.unitAction);
       });
     });
+    relayToggle.addEventListener("click", toggleRelay);
   });
 
   startButton.addEventListener("click", () => {
